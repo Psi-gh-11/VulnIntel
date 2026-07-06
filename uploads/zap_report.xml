@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OWASPZAPReport version="2.16.0">
+<site name="https://portal.xyzcorp.local" host="portal.xyzcorp.local" port="443" ssl="true">
+<alerts>
+<alertitem>
+<pluginid>40018</pluginid>
+<alert>SQL Injection</alert>
+<riskcode>3</riskcode>
+<riskdesc>High (3)</riskdesc>
+<confidence>3</confidence>
+<cweid>89</cweid>
+<wascid>19</wascid>
+<desc>Possible SQL injection detected.</desc>
+<instances>
+<instance>
+<uri>https://portal.xyzcorp.local/login</uri>
+<method>POST</method>
+<param>username</param>
+<attack>' OR 1=1--</attack>
+<evidence>SQL syntax error near 'OR'</evidence>
+</instance>
+</instances>
+<solution>Use parameterized queries.</solution>
+<reference>https://cwe.mitre.org/data/definitions/89.html</reference>
+</alertitem>
+
+<alertitem>
+<pluginid>40012</pluginid>
+<alert>Cross Site Scripting (Reflected)</alert>
+<riskcode>2</riskcode>
+<riskdesc>Medium (2)</riskdesc>
+<confidence>3</confidence>
+<cweid>79</cweid>
+<wascid>8</wascid>
+<desc>Reflected XSS identified.</desc>
+<instances>
+<instance>
+<uri>https://portal.xyzcorp.local/search?q=test</uri>
+<method>GET</method>
+<param>q</param>
+<attack>&lt;script&gt;alert(1)&lt;/script&gt;</attack>
+<evidence>&lt;script&gt;</evidence>
+</instance>
+</instances>
+<solution>Encode output and validate input.</solution>
+<reference>https://cwe.mitre.org/data/definitions/79.html</reference>
+</alertitem>
+
+<alertitem>
+<pluginid>10038</pluginid>
+<alert>Content Security Policy Header Not Set</alert>
+<riskcode>1</riskcode>
+<riskdesc>Low (1)</riskdesc>
+<confidence>3</confidence>
+<cweid>693</cweid>
+<wascid>15</wascid>
+<desc>CSP header missing.</desc>
+<instances>
+<instance>
+<uri>https://portal.xyzcorp.local/</uri>
+<method>GET</method>
+</instance>
+</instances>
+<solution>Implement a strong Content-Security-Policy header.</solution>
+</alertitem>
+
+<alertitem>
+<pluginid>10016</pluginid>
+<alert>Web Browser X-Frame-Options Header Not Set</alert>
+<riskcode>1</riskcode>
+<riskdesc>Low (1)</riskdesc>
+<confidence>3</confidence>
+<cweid>1021</cweid>
+<wascid>15</wascid>
+<desc>X-Frame-Options header missing.</desc>
+<instances>
+<instance>
+<uri>https://portal.xyzcorp.local/</uri>
+<method>GET</method>
+</instance>
+</instances>
+<solution>Add X-Frame-Options: DENY or SAMEORIGIN.</solution>
+</alertitem>
+
+</alerts>
+</site>
+</OWASPZAPReport>

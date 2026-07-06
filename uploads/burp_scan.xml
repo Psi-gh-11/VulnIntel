@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues burpVersion="2025.5">
+<issue>
+<serialNumber>1</serialNumber>
+<type>SQL injection</type>
+<severity>High</severity>
+<confidence>Certain</confidence>
+<host ip="192.168.100.25">https://portal.xyzcorp.local</host>
+<path>/login</path>
+<location>/login</location>
+<issueBackground>Unsanitized SQL query.</issueBackground>
+<remediationBackground>Use prepared statements.</remediationBackground>
+<references>https://cwe.mitre.org/data/definitions/89.html</references>
+</issue>
+<issue>
+<serialNumber>2</serialNumber>
+<type>Cross-site scripting (reflected)</type>
+<severity>Medium</severity>
+<confidence>Firm</confidence>
+<host ip="192.168.100.25">https://portal.xyzcorp.local</host>
+<path>/search</path>
+<location>q parameter</location>
+<issueBackground>Reflected user input.</issueBackground>
+<remediationBackground>Context-aware output encoding.</remediationBackground>
+<references>https://cwe.mitre.org/data/definitions/79.html</references>
+</issue>
+<issue>
+<serialNumber>3</serialNumber>
+<type>Missing Content Security Policy</type>
+<severity>Low</severity>
+<confidence>Firm</confidence>
+<host ip="192.168.100.25">https://portal.xyzcorp.local</host>
+<path>/</path>
+<location>Response headers</location>
+</issue>
+</issues>

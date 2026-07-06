@@ -1,0 +1,122 @@
+{
+  "tool": "Nikto",
+  "version": "2.5.0",
+  "scan_id": "NK-2025-000184",
+  "scan_date": "2025-07-08T11:12:45Z",
+  "target": {
+    "host": "portal.xyzcorp.local",
+    "ip": "192.168.100.25",
+    "port": 443,
+    "protocol": "https"
+  },
+  "summary": {
+    "total_findings": 10,
+    "high": 2,
+    "medium": 3,
+    "low": 3,
+    "informational": 2
+  },
+  "findings": [
+    {
+      "id": "NK-001",
+      "name": "Outdated Apache Version",
+      "severity": "High",
+      "uri": "/",
+      "method": "GET",
+      "description": "Apache/2.4.49 is outdated and affected by known vulnerabilities.",
+      "cve": [
+        "CVE-2021-41773",
+        "CVE-2021-42013"
+      ],
+      "cwe": 1104,
+      "cvss": 9.8,
+      "cisa_kev": true,
+      "recommendation": "Upgrade Apache to the latest supported version."
+    },
+    {
+      "id": "NK-002",
+      "name": "HTTP TRACE Method Enabled",
+      "severity": "Low",
+      "uri": "/",
+      "method": "TRACE",
+      "description": "TRACE method is enabled.",
+      "cwe": 16,
+      "cvss": 3.1,
+      "recommendation": "Disable the TRACE method."
+    },
+    {
+      "id": "NK-003",
+      "name": "Server Banner Disclosure",
+      "severity": "Low",
+      "uri": "/",
+      "description": "Server header reveals Apache/2.4.49 (Ubuntu).",
+      "cwe": 200,
+      "cvss": 3.7,
+      "recommendation": "Hide or minimize server version information."
+    },
+    {
+      "id": "NK-004",
+      "name": "Directory Indexing Enabled",
+      "severity": "Medium",
+      "uri": "/backup/",
+      "description": "Directory listing is enabled.",
+      "cwe": 548,
+      "cvss": 5.3,
+      "recommendation": "Disable directory indexing."
+    },
+    {
+      "id": "NK-005",
+      "name": "Content Security Policy Missing",
+      "severity": "Medium",
+      "uri": "/",
+      "description": "No Content-Security-Policy header detected.",
+      "cwe": 693,
+      "cvss": 5.4,
+      "recommendation": "Implement a Content-Security-Policy header."
+    },
+    {
+      "id": "NK-006",
+      "name": "X-Frame-Options Missing",
+      "severity": "Low",
+      "uri": "/",
+      "description": "Clickjacking protection header missing.",
+      "cwe": 1021,
+      "cvss": 3.1,
+      "recommendation": "Add X-Frame-Options header."
+    },
+    {
+      "id": "NK-007",
+      "name": "robots.txt Discovered",
+      "severity": "Informational",
+      "uri": "/robots.txt",
+      "description": "robots.txt file is publicly accessible."
+    },
+    {
+      "id": "NK-008",
+      "name": "PHP Version Disclosure",
+      "severity": "Medium",
+      "uri": "/",
+      "description": "X-Powered-By header reveals PHP 7.4.12.",
+      "cwe": 200,
+      "cvss": 5.3,
+      "recommendation": "Remove the X-Powered-By header."
+    },
+    {
+      "id": "NK-009",
+      "name": "Backup File Found",
+      "severity": "High",
+      "uri": "/config.php.bak",
+      "description": "Backup file exposed over HTTP.",
+      "cwe": 530,
+      "cvss": 8.6,
+      "recommendation": "Remove backup files from the web root."
+    },
+    {
+      "id": "NK-010",
+      "name": "favicon.ico Identified",
+      "severity": "Informational",
+      "uri": "/favicon.ico",
+      "description": "Favicon fingerprint matches Apache default installation."
+    }
+  ]
+}
