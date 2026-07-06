@@ -219,21 +219,22 @@ http://127.0.0.1:5000
 ## Landing Page (Index)
 Entry point of the application with navigation to login and signup.
 
-![Index](screenshots/index.png)
+![Index](screenshots/Home.png)
 
 ---
 
 ## Login Page
 Secure user authentication portal.
 
-![Login](screenshots/login.png)
+![Login](screenshots/Login.png)
 
 ---
 
 ## Signup Page
 User registration interface.
 
-![Signup](screenshots/signup.png)
+![Signup](screenshots/Signup1.png)
+![Signup](screenshots/Signup2.png)
 
 ---
 
