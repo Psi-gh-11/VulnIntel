@@ -1,0 +1,893 @@
+import sqlite3
+from datetime import datetime
+
+from flask import jsonify
+
+DB_NAME = "VulnIntelDB.db"
+
+def get_conn():
+    conn = sqlite3.connect(DB_NAME)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+# ── INITIALISE ALL TABLES ──────────────────────────────────────────────────────
+
+def init_db():
+    conn = get_conn()
+    c = conn.cursor()
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS Users (
+        User_ID       INTEGER PRIMARY KEY AUTOINCREMENT,
+        User_Name     TEXT    NOT NULL UNIQUE,
+        User_Email    TEXT    NOT NULL UNIQUE,
+        User_Password TEXT    NOT NULL,
+        IP_Address    TEXT,
+        Created_At    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        Modified_At   TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )""")
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS Scans (
+        Scan_ID        INTEGER PRIMARY KEY AUTOINCREMENT,
+        User_ID        INTEGER NOT NULL,
+        Tool           TEXT    NOT NULL,
+        Target         TEXT    NOT NULL,
+        Criticality    TEXT    NOT NULL DEFAULT 'Medium',
+        File_Name      TEXT,
+        Status         TEXT    NOT NULL DEFAULT 'Pending',
+        Vuln_Count     INTEGER DEFAULT 0,
+        Critical_Count INTEGER DEFAULT 0,
+        High_Count     INTEGER DEFAULT 0,
+        Medium_Count   INTEGER DEFAULT 0,
+        Low_Count      INTEGER DEFAULT 0,
+        Scanned_At     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (User_ID) REFERENCES Users(User_ID)
+    )""")
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS Vulnerabilities (
+        Vuln_ID     INTEGER PRIMARY KEY AUTOINCREMENT,
+        Scan_ID     INTEGER NOT NULL,
+        User_ID     INTEGER NOT NULL,
+        CVE         TEXT,
+        CVSS        REAL    DEFAULT 0.0,
+        EPSS        REAL    DEFAULT 0.0,
+        CWE         TEXT,
+        Severity    TEXT,
+        Host        TEXT,
+        Port        TEXT,
+        Protocol    TEXT,
+        Service     TEXT,
+        Description TEXT,
+        Category    TEXT    DEFAULT 'vulnerability',
+        Confidence  REAL    DEFAULT 0.5,
+        Exposure    REAL    DEFAULT 0.5,
+        Risk_Score  REAL    DEFAULT 0.0,
+        Status      TEXT    DEFAULT 'Open',
+        Created_At  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (Scan_ID)  REFERENCES Scans(Scan_ID),
+        FOREIGN KEY (User_ID)  REFERENCES Users(User_ID)
+    )""")
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS Enrichment (
+        Enrich_ID       INTEGER PRIMARY KEY AUTOINCREMENT,
+        Vuln_ID         INTEGER NOT NULL UNIQUE,
+        NVD_Description TEXT,
+        NVD_References  TEXT,
+        EPSS_Score      REAL    DEFAULT 0.0,
+        KEV_Flag        INTEGER DEFAULT 0,
+        LLM_Summary     TEXT,
+        LLM_Remediation TEXT,
+        Enriched_At     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (Vuln_ID) REFERENCES Vulnerabilities(Vuln_ID)
+    )""")
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS Reports (
+        Report_ID    INTEGER PRIMARY KEY AUTOINCREMENT,
+        User_ID      INTEGER NOT NULL,
+        Scan_ID      INTEGER NOT NULL,
+        Title        TEXT,
+        Format       TEXT    DEFAULT 'PDF',
+        Report_Path  TEXT,
+        Generated_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (User_ID)  REFERENCES Users(User_ID),
+        FOREIGN KEY (Scan_ID)  REFERENCES Scans(Scan_ID)
+    )""")
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS ActivityLogs (
+        Log_ID     INTEGER PRIMARY KEY AUTOINCREMENT,
+        User_ID    INTEGER NOT NULL,
+        Action     TEXT    NOT NULL,
+        Detail     TEXT,
+        Logged_At  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (User_ID) REFERENCES Users(User_ID)
+    )""")
+ 
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS OTPStore (
+        OTP_ID      INTEGER PRIMARY KEY AUTOINCREMENT,
+        User_ID     INTEGER NOT NULL,
+        OTP_Code    TEXT    NOT NULL,
+        Purpose     TEXT    NOT NULL,
+        Expires_At  TIMESTAMP NOT NULL,
+        Used        INTEGER DEFAULT 0,
+        Created_At  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )""")
+ 
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS UserSettings (
+        Setting_ID      INTEGER PRIMARY KEY AUTOINCREMENT,
+        User_ID         INTEGER NOT NULL UNIQUE,
+        Recovery_Email  TEXT,
+        Monthly_Digest  INTEGER DEFAULT 0,
+        Ollama_Model    TEXT    DEFAULT 'mistral',
+        Ollama_URL      TEXT    DEFAULT 'http://localhost:11434/api/generate',
+        FOREIGN KEY (User_ID) REFERENCES Users(User_ID)
+    )""")
+
+    _ensure_column(conn, "Vulnerabilities", "Category", "TEXT DEFAULT 'vulnerability'")
+    _ensure_column(conn, "Vulnerabilities", "Confidence", "REAL DEFAULT 0.5")
+    _ensure_column(conn, "Vulnerabilities", "Exposure", "REAL DEFAULT 0.5")
+
+    conn.commit()
+    conn.close()
+
+
+def _ensure_column(conn, table, column, definition):
+    try:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+    except sqlite3.OperationalError:
+        pass
+
+# ── USERS ──────────────────────────────────────────────────────────────────────
+
+def add_user(username, email, password, ip_address):
+    conn = get_conn()
+    conn.execute(
+        "INSERT INTO Users(User_Name, User_Email, User_Password, IP_Address) VALUES(?,?,?,?)",
+        (username, email, password, ip_address)
+    )
+    conn.commit()
+    conn.close()
+
+def get_user(username):
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT * FROM Users WHERE User_Name = ?", (username,)
+    ).fetchone()
+    conn.close()
+    return row
+
+def get_email(email):
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT User_Email FROM Users WHERE User_Email = ?", (email,)
+    ).fetchone()
+    conn.close()
+    return row
+
+# ── SCANS ──────────────────────────────────────────────────────────────────────
+
+def create_scan(user_id, tool, target, criticality, file_name):
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute(
+        """INSERT INTO Scans(User_ID, Tool, Target, Criticality, File_Name, Status)
+           VALUES(?,?,?,?,?,'Processing')""",
+        (user_id, tool, target, criticality, file_name)
+    )
+    scan_id = c.lastrowid
+    conn.commit()
+    conn.close()
+    return scan_id
+
+def update_scan_status(scan_id, status):
+    conn = get_conn()
+    conn.execute(
+        "UPDATE Scans SET Status=? WHERE Scan_ID=?", (status, scan_id)
+    )
+    conn.commit()
+    conn.close()
+
+
+def mark_stuck_scans_failed():
+    conn = get_conn()
+    conn.execute("""
+        UPDATE Scans
+        SET Status='Failed'
+        WHERE Status='Processing'
+          AND datetime(Scanned_At) <= datetime('now', '-10 minutes')
+    """)
+    conn.commit()
+    conn.close()
+
+
+def update_scan_counts(scan_id, total, critical, high, medium, low):
+    conn = get_conn()
+    conn.execute(
+        """UPDATE Scans
+           SET Vuln_Count=?, Critical_Count=?, High_Count=?,
+               Medium_Count=?, Low_Count=?
+           WHERE Scan_ID=?""",
+        (total, critical, high, medium, low, scan_id)
+    )
+    conn.commit()
+    conn.close()
+
+def get_scan(scan_id):
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT * FROM Scans WHERE Scan_ID=?", (scan_id,)
+    ).fetchone()
+    conn.close()
+    return row
+
+def get_scans_by_user(user_id):
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT * FROM Scans WHERE User_ID=? ORDER BY Scanned_At DESC",
+        (user_id,)
+    ).fetchall()
+    conn.close()
+    return rows
+
+def get_latest_scan(user_id):
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT * FROM Scans WHERE User_ID=? ORDER BY Scanned_At DESC LIMIT 1",
+        (user_id,)
+    ).fetchone()
+    conn.close()
+    return row
+
+# ── VULNERABILITIES ────────────────────────────────────────────────────────────
+
+def add_vulnerability(scan_id, user_id, cve, cvss, cwe, severity,
+                      host, port, protocol, service, description,
+                      category='vulnerability', confidence=0.5, exposure=0.5):
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute(
+        """INSERT INTO Vulnerabilities
+           (Scan_ID, User_ID, CVE, CVSS, CWE, Severity,
+            Host, Port, Protocol, Service, Description, Category, Confidence, Exposure)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (scan_id, user_id, cve, cvss, cwe, severity,
+         host, port, protocol, service, description,
+         category, confidence, exposure)
+    )
+    vuln_id = c.lastrowid
+    conn.commit()
+    conn.close()
+    return vuln_id
+
+def get_vulns_by_scan(scan_id):
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT * FROM Vulnerabilities WHERE Scan_ID=? ORDER BY Risk_Score DESC",
+        (scan_id,)
+    ).fetchall()
+    conn.close()
+    return rows
+
+def get_vulns_by_user(user_id):
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT * FROM Vulnerabilities WHERE User_ID=? ORDER BY Risk_Score DESC",
+        (user_id,)
+    ).fetchall()
+    conn.close()
+    return rows
+
+def get_vuln(vuln_id):
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT * FROM Vulnerabilities WHERE Vuln_ID=?", (vuln_id,)
+    ).fetchone()
+    conn.close()
+    return row
+
+def update_vuln_risk(vuln_id, risk_score, epss):
+    conn = get_conn()
+    conn.execute(
+        "UPDATE Vulnerabilities SET Risk_Score=?, EPSS=? WHERE Vuln_ID=?",
+        (risk_score, epss, vuln_id)
+    )
+    conn.commit()
+    conn.close()
+
+def update_vuln_status(vuln_id, status):
+    conn = get_conn()
+    conn.execute(
+        "UPDATE Vulnerabilities SET Status=? WHERE Vuln_ID=?",
+        (status, vuln_id)
+    )
+    conn.commit()
+    conn.close()
+
+# ── ENRICHMENT ─────────────────────────────────────────────────────────────────
+
+def add_enrichment(vuln_id, nvd_desc, nvd_refs, epss_score,
+                   kev_flag, llm_summary, llm_remediation):
+    conn = get_conn()
+    conn.execute(
+        """INSERT OR REPLACE INTO Enrichment
+           (Vuln_ID, NVD_Description, NVD_References, EPSS_Score,
+            KEV_Flag, LLM_Summary, LLM_Remediation)
+           VALUES(?,?,?,?,?,?,?)""",
+        (vuln_id, nvd_desc, nvd_refs, epss_score,
+         kev_flag, llm_summary, llm_remediation)
+    )
+    conn.commit()
+    conn.close()
+
+def get_enrichment(vuln_id):
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT * FROM Enrichment WHERE Vuln_ID=?", (vuln_id,)
+    ).fetchone()
+    conn.close()
+    return row
+
+def get_enrichments_by_scan(scan_id):
+    conn = get_conn()
+    rows = conn.execute(
+        """SELECT e.*, v.CVE, v.CVSS, v.Severity, v.Host, v.Risk_Score
+           FROM Enrichment e
+           JOIN Vulnerabilities v ON e.Vuln_ID = v.Vuln_ID
+           WHERE v.Scan_ID = ?
+           ORDER BY v.Risk_Score DESC""",
+        (scan_id,)
+    ).fetchall()
+    conn.close()
+    return rows
+
+def update_enrichment_llm(vuln_id, llm_summary, llm_remediation):
+    conn = get_conn()
+    conn.execute(
+        """UPDATE Enrichment
+           SET LLM_Summary=?, LLM_Remediation=?
+           WHERE Vuln_ID=?""",
+        (llm_summary, llm_remediation, vuln_id)
+    )
+    conn.commit()
+    conn.close()
+
+# ── REPORTS ────────────────────────────────────────────────────────────────────
+
+def create_report(user_id, scan_id, title, fmt, path):
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute(
+        """INSERT INTO Reports(User_ID, Scan_ID, Title, Format, Report_Path)
+           VALUES(?,?,?,?,?)""",
+        (user_id, scan_id, title, fmt, path)
+    )
+    report_id = c.lastrowid
+    conn.commit()
+    conn.close()
+    return report_id
+
+def get_reports_by_user(user_id):
+    conn = get_conn()
+    rows = conn.execute(
+        """SELECT r.*, s.Target, s.Tool
+           FROM Reports r
+           JOIN Scans s ON r.Scan_ID = s.Scan_ID
+           WHERE r.User_ID=?
+           ORDER BY r.Generated_At DESC""",
+        (user_id,)
+    ).fetchall()
+    conn.close()
+    return rows
+
+def count_reports_by_user(user_id):
+    conn = get_conn()
+    count = conn.execute(
+        "SELECT COUNT(*) FROM Reports WHERE User_ID=?", (user_id,)
+    ).fetchone()[0]
+    conn.close()
+    return count
+
+# ── ACTIVITY LOGS ──────────────────────────────────────────────────────────────
+
+def log_activity(user_id, action, detail=""):
+    conn = get_conn()
+    conn.execute(
+        "INSERT INTO ActivityLogs(User_ID, Action, Detail) VALUES(?,?,?)",
+        (user_id, action, detail)
+    )
+    conn.commit()
+    conn.close()
+
+def get_recent_logs(user_id, limit=10):
+    conn = get_conn()
+    rows = conn.execute(
+        """SELECT Action, Detail, Logged_At
+           FROM ActivityLogs WHERE User_ID=?
+           ORDER BY Logged_At DESC LIMIT ?""",
+        (user_id, limit)
+    ).fetchall()
+    conn.close()
+    return rows
+
+# ── DASHBOARD AGGREGATES ───────────────────────────────────────────────────────
+
+def get_dashboard_stats(user_id):
+    """Returns everything the dashboard route needs in one call."""
+    conn = get_conn()
+
+    total_scans = conn.execute(
+        "SELECT COUNT(*) FROM Scans WHERE User_ID=?", (user_id,)
+    ).fetchone()[0]
+
+    vulnerabilities = conn.execute(
+        "SELECT * FROM Vulnerabilities WHERE User_ID=?", (user_id,)
+    ).fetchall()
+
+    from parsers.other_parser import parse_tool_output
+    vulnerabilities = conn.execute(
+    "SELECT * FROM Vulnerabilities WHERE User_ID=?",
+    (user_id,)
+    ).fetchall()
+
+    def _normalize_category(value):
+        category = (value or "").strip().lower()
+        if category in {"vulnerability", "configuration", "observation", "informational"}:
+            return category
+        return "informational"
+
+    def _normalize_severity(value):
+        if not value:
+            return "Info"
+        value = str(value).strip().lower()
+        mapping = {
+            "critical": "Critical",
+            "high": "High",
+            "medium": "Medium",
+            "low": "Low",
+            "info": "Info",
+            "informational": "Info",
+            "observation": "Info",
+        }
+        return mapping.get(value, "Info")
+
+    def _is_significant(row):
+        category = _normalize_category(
+            row["Category"] if "Category" in row.keys()
+            else row["category"] if "category" in row.keys()
+            else None
+        )
+
+        severity = _normalize_severity(
+            row["Severity"] if "Severity" in row.keys()
+            else row["severity"] if "severity" in row.keys()
+            else "Info"
+        )
+
+        description = (
+            (row["Description"] if "Description" in row.keys()
+            else row["description"] if "description" in row.keys()
+            else "")
+        )
+        if description is None:
+            description = ""
+        description = description.lower()
+
+        cve = (
+            row["CVE"] if "CVE" in row.keys()
+            else row["cve"] if "cve" in row.keys()
+            else ""
+        )
+        if cve is None:
+            cve = ""
+        cve = cve.strip()
+
+        if category in {"observation", "informational"}:
+            return False
+
+        if severity == "Info" and not cve:
+            return False
+
+        noisy_markers = [
+            "banner", "server banner", "trace enabled", "tls",
+            "ssl", "cipher", "certificate", "header"
+        ]
+
+        if any(marker in description for marker in noisy_markers):
+            if not cve and severity in {"Info", "Low"}:
+                return False
+
+        return True
+
+
+    deduped = []
+    seen = set()
+
+    for row in vulnerabilities:
+        if not _is_significant(row):
+            continue
+
+        host = (row["Host"] if "Host" in row.keys()
+                else row["host"] if "host" in row.keys()
+                else "")
+        if host is None:
+            host = ""
+        host = host.strip().lower()
+
+        port = (row["Port"] if "Port" in row.keys()
+                else row["port"] if "port" in row.keys()
+                else "")
+        port = str(port) if port is not None else ""
+
+        service = (row["Service"] if "Service" in row.keys()
+                else row["service"] if "service" in row.keys()
+                else "")
+        if service is None:
+            service = ""
+        service = service.strip().lower()
+
+        cve = (row["CVE"] if "CVE" in row.keys()
+            else row["cve"] if "cve" in row.keys()
+            else "")
+        if cve is None:
+            cve = ""
+        cve = cve.strip().lower()
+
+        description = (row["Description"] if "Description" in row.keys()
+                    else row["description"] if "description" in row.keys()
+                    else "")
+        if description is None:
+            description = ""
+        description = description.strip().lower()
+
+        key = (host, port, service, cve, description)
+
+        if key in seen:
+            continue
+
+        seen.add(key)
+        deduped.append(row)
+
+    total_vulns = len(deduped)
+
+    counts = {
+        "Critical": 0,
+        "High": 0,
+        "Medium": 0,
+        "Low": 0,
+    }
+
+    for row in deduped:
+        severity = _normalize_severity(
+            row["Severity"] if "Severity" in row.keys()
+            else row["severity"] if "severity" in row.keys()
+            else "Low"
+        )
+
+        if severity in counts:
+            counts[severity] += 1
+
+    avg_risk = (
+        round(sum((row["Risk_Score"] or 0.0) for row in deduped) / len(deduped), 1)
+        if deduped else 0.0
+    )
+
+    highest_cvss = max(
+        ((row["CVSS"] or 0.0) for row in deduped),
+        default=0.0
+    )
+
+    common_cwe = conn.execute(
+        """SELECT CWE, COUNT(*) as cnt
+        FROM Vulnerabilities
+        WHERE User_ID=? AND CWE IS NOT NULL
+        GROUP BY CWE
+        ORDER BY cnt DESC
+        LIMIT 1""",
+        (user_id,)
+    ).fetchone()
+
+    false_positives = conn.execute(
+        """SELECT COUNT(*) FROM Vulnerabilities
+        WHERE User_ID=? AND Status='False Positive'""",
+        (user_id,)
+    ).fetchone()[0]
+
+    successful_analyses = conn.execute(
+        "SELECT COUNT(*) FROM Scans WHERE User_ID=? AND Status='Complete'",
+        (user_id,)
+    ).fetchone()[0]
+
+    conn.close()
+
+    return {
+        "total_scans": total_scans,
+        "total_vulns": total_vulns,
+        "critical_count": counts["Critical"],
+        "high_count": counts["High"],
+        "medium_count": counts["Medium"],
+        "low_count": counts["Low"],
+        "average_risk": avg_risk,
+        "highest_cvss": highest_cvss,
+        "common_cwe": common_cwe[0] if common_cwe else "N/A",
+        "false_positives": false_positives,
+        "successful_analyses": successful_analyses,
+    }
+
+def get_trend_data(user_id, limit=7):
+    """Returns labels and values for the detection trend chart — one point per scan."""
+    conn = get_conn()
+    rows = conn.execute(
+        """SELECT 
+               Tool || ' ' || Target as label,
+               Vuln_Count as total,
+               Scanned_At
+           FROM Scans 
+           WHERE User_ID=? AND Status='Complete'
+           ORDER BY Scanned_At DESC LIMIT ?""",
+        (user_id, limit)
+    ).fetchall()
+    conn.close()
+    rows = list(reversed(rows))
+    labels = [r[0][:20] for r in rows]   # truncate long names
+    values = [r[1] or 0 for r in rows]
+    return labels, values
+
+# ── OTP FUNCTIONS ──────────────────────────────────────────────────────────────
+
+def store_otp(user_id, otp_code, purpose, expires_minutes=5):
+    from datetime import datetime, timedelta
+    conn = get_conn()
+    # Invalidate any existing unused OTPs for this user+purpose
+    conn.execute(
+        "UPDATE OTPStore SET Used=1 WHERE User_ID=? AND Purpose=? AND Used=0",
+        (user_id, purpose)
+    )
+    expires_at = datetime.utcnow() + timedelta(minutes=expires_minutes)
+    conn.execute(
+        "INSERT INTO OTPStore(User_ID, OTP_Code, Purpose, Expires_At) VALUES(?,?,?,?)",
+        (user_id, otp_code, purpose, expires_at.isoformat())
+    )
+    conn.commit()
+    conn.close()
+
+
+def verify_otp(user_id, otp_code, purpose):
+    """Returns True if valid and unexpired, marks it used."""
+    from datetime import datetime
+    conn = get_conn()
+    row = conn.execute(
+        """SELECT OTP_ID, Expires_At FROM OTPStore
+           WHERE User_ID=? AND OTP_Code=? AND Purpose=? AND Used=0
+           ORDER BY Created_At DESC LIMIT 1""",
+        (user_id, otp_code, purpose)
+    ).fetchone()
+ 
+    if not row:
+        conn.close()
+        return False
+ 
+    expires_at = datetime.fromisoformat(row["Expires_At"])
+    if datetime.utcnow() > expires_at:
+        conn.close()
+        return False
+ 
+    conn.execute("UPDATE OTPStore SET Used=1 WHERE OTP_ID=?", (row["OTP_ID"],))
+    conn.commit()
+    conn.close()
+    return True
+ 
+ 
+def cleanup_expired_otps():
+    from datetime import datetime
+    conn = get_conn()
+    conn.execute(
+        "DELETE FROM OTPStore WHERE Expires_At < ? OR Used=1",
+        (datetime.utcnow().isoformat(),)
+    )
+    conn.commit()
+    conn.close()
+ 
+ 
+# ── USER SETTINGS ──────────────────────────────────────────────────────────────
+ 
+def get_user_settings(user_id):
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT * FROM UserSettings WHERE User_ID=?", (user_id,)
+    ).fetchone()
+    conn.close()
+    return dict(row) if row else {
+        "Recovery_Email": None,
+        "Monthly_Digest": 0,
+        "Ollama_Model":   "mistral",
+        "Ollama_URL":     "http://localhost:11434/api/generate",
+    }
+ 
+ 
+def upsert_user_settings(user_id, recovery_email=None,
+                          monthly_digest=None, ollama_model=None, ollama_url=None):
+    conn = get_conn()
+    existing = conn.execute(
+        "SELECT Setting_ID FROM UserSettings WHERE User_ID=?", (user_id,)
+    ).fetchone()
+ 
+    if existing:
+        fields, vals = [], []
+        if recovery_email  is not None: fields.append("Recovery_Email=?");  vals.append(recovery_email)
+        if monthly_digest  is not None: fields.append("Monthly_Digest=?");  vals.append(monthly_digest)
+        if ollama_model    is not None: fields.append("Ollama_Model=?");    vals.append(ollama_model)
+        if ollama_url      is not None: fields.append("Ollama_URL=?");      vals.append(ollama_url)
+        if fields:
+            vals.append(user_id)
+            conn.execute(f"UPDATE UserSettings SET {','.join(fields)} WHERE User_ID=?", vals)
+    else:
+        conn.execute(
+            """INSERT INTO UserSettings(User_ID, Recovery_Email, Monthly_Digest, Ollama_Model, Ollama_URL)
+               VALUES(?,?,?,?,?)""",
+            (user_id, recovery_email, monthly_digest or 0,
+             ollama_model or "mistral", ollama_url or "http://localhost:11434/api/generate")
+        )
+    conn.commit()
+    conn.close()
+ 
+ 
+# ── DELETION FUNCTIONS ─────────────────────────────────────────────────────────
+ 
+def delete_scan_cascade(scan_id, user_id):
+    """Delete one scan and all its associated data. Returns rows deleted."""
+    conn = get_conn()
+    # Get vuln IDs first for enrichment cascade
+    vuln_ids = [r[0] for r in conn.execute(
+        "SELECT Vuln_ID FROM Vulnerabilities WHERE Scan_ID=? AND User_ID=?",
+        (scan_id, user_id)
+    ).fetchall()]
+ 
+    if vuln_ids:
+        placeholders = ",".join("?" * len(vuln_ids))
+        conn.execute(f"DELETE FROM Enrichment WHERE Vuln_ID IN ({placeholders})", vuln_ids)
+ 
+    conn.execute("DELETE FROM Vulnerabilities WHERE Scan_ID=? AND User_ID=?", (scan_id, user_id))
+    conn.execute("DELETE FROM Reports WHERE Scan_ID=? AND User_ID=?", (scan_id, user_id))
+    result = conn.execute(
+        "DELETE FROM Scans WHERE Scan_ID=? AND User_ID=?", (scan_id, user_id)
+    )
+    deleted = result.rowcount
+    conn.commit()
+    conn.close()
+    return deleted
+ 
+ 
+def delete_all_scans_for_user(user_id):
+    """Delete all scans and vulnerability data for a user. Logs remain."""
+    conn = get_conn()
+    vuln_ids = [r[0] for r in conn.execute(
+        "SELECT Vuln_ID FROM Vulnerabilities WHERE User_ID=?", (user_id,)
+    ).fetchall()]
+ 
+    if vuln_ids:
+        placeholders = ",".join("?" * len(vuln_ids))
+        conn.execute(f"DELETE FROM Enrichment WHERE Vuln_ID IN ({placeholders})", vuln_ids)
+ 
+    conn.execute("DELETE FROM Vulnerabilities WHERE User_ID=?",  (user_id,))
+    conn.execute("DELETE FROM Reports       WHERE User_ID=?",    (user_id,))
+    conn.execute("DELETE FROM Scans         WHERE User_ID=?",    (user_id,))
+    conn.commit()
+    conn.close()
+ 
+ 
+def delete_user_account(user_id):
+    """
+    Full account deletion. Keeps ActivityLogs for audit.
+    SQLite doesn't enforce FK cascade by default so we delete manually.
+    """
+    conn = get_conn()
+ 
+    # Cascade through all user data
+    vuln_ids = [r[0] for r in conn.execute(
+        "SELECT Vuln_ID FROM Vulnerabilities WHERE User_ID=?", (user_id,)
+    ).fetchall()]
+    if vuln_ids:
+        placeholders = ",".join("?" * len(vuln_ids))
+        conn.execute(f"DELETE FROM Enrichment WHERE Vuln_ID IN ({placeholders})", vuln_ids)
+ 
+    conn.execute("DELETE FROM Vulnerabilities WHERE User_ID=?", (user_id,))
+    conn.execute("DELETE FROM Reports         WHERE User_ID=?", (user_id,))
+    conn.execute("DELETE FROM Scans           WHERE User_ID=?", (user_id,))
+    conn.execute("DELETE FROM OTPStore        WHERE User_ID=?", (user_id,))
+    conn.execute("DELETE FROM UserSettings    WHERE User_ID=?", (user_id,))
+    conn.execute("DELETE FROM Users           WHERE User_ID=?", (user_id,))
+    # ActivityLogs intentionally kept for audit trail
+    conn.commit()
+    conn.close()
+ 
+ 
+# ── USER UPDATE FUNCTIONS ──────────────────────────────────────────────────────
+ 
+def update_user_password(user_id, new_hashed_password):
+    conn = get_conn()
+    conn.execute(
+        "UPDATE Users SET User_Password=?, Modified_At=CURRENT_TIMESTAMP WHERE User_ID=?",
+        (new_hashed_password, user_id)
+    )
+    conn.commit()
+    conn.close()
+ 
+ 
+def update_user_email(user_id, new_email):
+    conn = get_conn()
+    conn.execute(
+        "UPDATE Users SET User_Email=?, Modified_At=CURRENT_TIMESTAMP WHERE User_ID=?",
+        (new_email, user_id)
+    )
+    conn.commit()
+    conn.close()
+ 
+ 
+# ── MONTHLY REPORT DATA ────────────────────────────────────────────────────────
+ 
+def get_monthly_stats(user_id, year, month):
+    conn = get_conn()
+    prefix = f"{year}-{month:02d}"
+ 
+    total_scans = conn.execute(
+        "SELECT COUNT(*) FROM Scans WHERE User_ID=? AND Scanned_At LIKE ?",
+        (user_id, f"{prefix}%")
+    ).fetchone()[0]
+ 
+    counts = conn.execute(
+        """SELECT
+               SUM(CASE WHEN v.Severity='Critical' THEN 1 ELSE 0 END),
+               SUM(CASE WHEN v.Severity='High'     THEN 1 ELSE 0 END),
+               SUM(CASE WHEN v.Severity='Medium'   THEN 1 ELSE 0 END),
+               SUM(CASE WHEN v.Severity='Low'      THEN 1 ELSE 0 END),
+               SUM(CASE WHEN v.Status='Resolved'   THEN 1 ELSE 0 END),
+               SUM(CASE WHEN v.Status='False Positive' THEN 1 ELSE 0 END),
+               COUNT(*),
+               ROUND(AVG(v.Risk_Score),1)
+           FROM Vulnerabilities v
+           JOIN Scans s ON v.Scan_ID = s.Scan_ID
+           WHERE v.User_ID=? AND s.Scanned_At LIKE ?""",
+        (user_id, f"{prefix}%")
+    ).fetchone()
+ 
+    top_vulns = [dict(r) for r in conn.execute(
+        """SELECT v.CVE, v.Severity, v.Risk_Score, v.Status, v.Host
+           FROM Vulnerabilities v
+           JOIN Scans s ON v.Scan_ID = s.Scan_ID
+           WHERE v.User_ID=? AND s.Scanned_At LIKE ?
+           ORDER BY v.Risk_Score DESC LIMIT 10""",
+        (user_id, f"{prefix}%")
+    ).fetchall()]
+ 
+    conn.close()
+ 
+    return {
+        "total_scans":    total_scans,
+        "critical":       counts[0] or 0,
+        "high":           counts[1] or 0,
+        "medium":         counts[2] or 0,
+        "low":            counts[3] or 0,
+        "resolved":       counts[4] or 0,
+        "false_positives":counts[5] or 0,
+        "total_vulns":    counts[6] or 0,
+        "avg_risk":       counts[7] or 0,
+    }, top_vulns
+ 
+# ─ WATCHDOG FOR TIMEOUT ────────────────────────────────────────────────────────
+
+def mark_stuck_scans_failed():
+    conn = get_conn()
+    conn.execute("""
+        UPDATE Scans
+        SET Status='Failed'
+        WHERE Status='Processing'
+        AND datetime(Scanned_At) <= datetime('now','-10 minutes')
+    """)
+    conn.commit()
+    conn.close()

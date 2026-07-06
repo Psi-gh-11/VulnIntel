@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VulnIntel - Settings</title>
+    <link rel="stylesheet" href="./static/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+<div class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+        <div class="logo">
+            <i class="brand-icon" data-lucide="bug-play"></i>
+            <span>VulnIntel</span>
+        </div>
+        <button class="toggle-btn" onclick="toggleSidebar()">
+            <i data-lucide="panel-left-close"></i>
+        </button>
+    </div>
+    <div class="sidebar-links">
+        <a href="/dashboard" class="{{ 'active-link' if request.path.startswith('/dashboard') else '' }}"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+        <a href="/upload" class="{{ 'active-link' if request.path.startswith('/upload') else '' }}"><i data-lucide="upload"></i><span>Upload Scan</span></a>
+        <a href="/analyze" class="{{ 'active-link' if request.path.startswith('/analyze') else '' }}"><i data-lucide="sparkle"></i><span>Analyze</span></a>
+        <a href="/alerts" class="{{ 'active-link' if request.path.startswith('/alerts') else '' }}"><i data-lucide="alert-triangle"></i><span>Alerts</span></a>
+        <a href="/reports" class="{{ 'active-link' if request.path.startswith('/reports') else '' }}"><i data-lucide="file-text"></i><span>Reports</span></a>
+        <a href="/history" class="{{ 'active-link' if request.path.startswith('/history') else '' }}"><i data-lucide="history"></i><span>History</span></a>
+        <a href="/settings" class="{{ 'active-link' if request.path.startswith('/settings') else '' }}"><i data-lucide="settings"></i><span>Settings</span></a>
+    </div>
+    <div class="sidebar-bottom">
+        <a href="/logout"><i data-lucide="log-out"></i><span>Logout</span></a>
+    </div>
+</div>
+
+<div class="main-content">
+    <nav class="dashboard-navbar">
+        <button class="mobile-toggle" onclick="toggleSidebar()"><i data-lucide="menu"></i></button>
+        <div><h2>Settings</h2><p>Account, security, and system configuration</p></div>
+    </nav>
+
+    <div class="settings-grid">
+
+        <!-- Account -->
+        <div class="dashboard-panel">
+            <div class="panel-title"><i data-lucide="user-cog"></i><span>Account</span></div>
+            <label class="field-label">Operator ID</label>
+            <div class="input-group">
+                <i data-lucide="user"></i>
+                <input type="text" value="{{ username }}" disabled>
+            </div>
+            <label class="field-label">Primary Email</label>
+            <div class="input-group">
+                <i data-lucide="mail"></i>
+                <input type="email" value="{{ user_email or '' }}" disabled>
+            </div>
+            <label class="field-label">Recovery Email</label>
+            <div class="input-group">
+                <i data-lucide="mail"></i>
+                <input type="email" id="recoveryEmail" placeholder="backup@email.com"
+                       value="{{ user_settings.Recovery_Email or '' }}">
+            </div>
+            <label class="field-label">Monthly Digest Email</label>
+            <div style="display:flex;align-items:center;gap:15px;margin-top:8px;">
+                <label class="toggle-switch">
+                    <input type="checkbox" id="monthlyDigest"
+                           {% if user_settings.Monthly_Digest %}checked{% endif %}>
+                    <span class="toggle-slider"></span>
+                </label>
+                <span style="color:#29dfff;font-size:0.6rem;">Send monthly security digest to email</span>
+            </div>
+            <button class="submit-btn" style="margin-top:20px;" onclick="saveSettings()">
+                <i data-lucide="save"></i> Save Settings
+            </button>
+        </div>
+
+        <!-- Change Password (trigger only; modal will handle inputs) -->
+        <div class="dashboard-panel">
+            <div class="panel-title"><i data-lucide="lock"></i><span>Change Password</span></div>
+            <p style="color:#29dfff;font-family:monospace;font-size:0.65rem;line-height:1.8;margin-bottom:20px;">
+                Start a secure password change with an OTP delivered to your preferred inbox.
+            </p>
+            <div class="otp-choice-group" role="radiogroup" aria-label="OTP delivery preference">
+                <label class="otp-choice">
+                    <input type="radio" name="pwd_otp_dest" value="primary" checked>
+                    <span>Primary email</span>
+                </label>
+                <label class="otp-choice">
+                    <input type="radio" name="pwd_otp_dest" value="recovery">
+                    <span>Recovery email</span>
+                </label>
+            </div>
+            <button class="submit-btn" style="margin-top:0;" onclick="requestPasswordOTP()">
+                <i data-lucide="send"></i> Change Password
+            </button>
+        </div>
+
+        <!-- Change Email -->
+        <div class="dashboard-panel">
+            <div class="panel-title"><i data-lucide="mail"></i><span>Change Email</span></div>
+            <p style="color:#29dfff;font-family:monospace;font-size:0.65rem;line-height:1.8;margin-bottom:20px;">
+                An OTP will be sent to your current email to verify before updating.
+            </p>
+            <label class="field-label">New Email Address</label>
+            <div class="input-group">
+                <i data-lucide="at-sign"></i>
+                <input type="email" id="newEmailInput" placeholder="new@email.com">
+            </div>
+            <button class="submit-btn" onclick="requestEmailOTP()">
+                <i data-lucide="send"></i> Send OTP to Current Email
+            </button>
+        </div>
+
+        <!-- LLM Config -->
+        <div class="dashboard-panel">
+            <div class="panel-title"><i data-lucide="brain-circuit"></i><span>LLM Configuration</span></div>
+            <label class="field-label">Ollama URL</label>
+            <div class="input-group">
+                <i data-lucide="server"></i>
+                <input type="text" id="ollamaUrl" value="{{ user_settings.Ollama_URL or 'http://localhost:11434/api/generate' }}">
+            </div>
+            <label class="field-label">Model</label>
+            <div class="select-wrapper">
+                <i data-lucide="cpu"></i>
+                <select id="ollamaModel">
+                    {% for m in ["mistral","llama3","qwen2.5","phi3","gemma","codellama"] %}
+                    <option value="{{ m }}" {% if user_settings.Ollama_Model == m %}selected{% endif %}>{{ m }}</option>
+                    {% endfor %}
+                </select>
+                <i data-lucide="chevron-down" class="select-arrow"></i>
+            </div>
+            <button class="submit-btn" style="margin-top:15px;" onclick="testOllama()">
+                <i data-lucide="zap"></i> Test Connection
+            </button>
+            <div id="ollamaStatus" class="settings-status" style="display:none;"></div>
+        </div>
+
+        <!-- Monthly Report -->
+        <div class="dashboard-panel">
+            <div class="panel-title"><i data-lucide="calendar-days"></i><span>Monthly Report Digest</span></div>
+            <p style="color:#29dfff;font-family:monospace;font-size:0.65rem;line-height:1.8;margin-bottom:20px;">
+                Send a full monthly security digest to your email with stats, top findings, and AI summary.
+            </p>
+            <label class="field-label">Month</label>
+            <div class="select-wrapper" style="margin-bottom:12px;">
+                <i data-lucide="calendar"></i>
+                <select id="reportMonth">
+                    {% for m in range(1,13) %}
+                    <option value="{{ m }}">{{ ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m-1] }}</option>
+                    {% endfor %}
+                </select>
+                <i data-lucide="chevron-down" class="select-arrow"></i>
+            </div>
+            <label class="field-label">Year</label>
+            <div class="input-group" style="margin-bottom:0;">
+                <i data-lucide="calendar-range"></i>
+                <input type="number" id="reportYear" value="2026" min="2024" max="2030">
+            </div>
+            <button class="submit-btn" onclick="sendMonthlyReport()">
+                <i data-lucide="send"></i> Send Report to Email
+            </button>
+            <div id="monthlyStatus" class="settings-status" style="display:none;"></div>
+        </div>
+
+        <!-- System Info -->
+        <div class="dashboard-panel">
+            <div class="panel-title"><i data-lucide="info"></i><span>System Info</span></div>
+            <table class="risk-table">
+                <tr><td>Version</td><td>VulnIntel v1.0.0</td></tr>
+                <tr><td>Database</td><td>SQLite (local)</td></tr>
+                <tr><td>LLM Backend</td><td>Ollama (local)</td></tr>
+                <tr><td>Enrichment</td><td>NVD, EPSS, CISA KEV</td></tr>
+                <tr><td>Parsers</td><td>Nmap, ZAP, Burp, SQLMap, Nikto, OpenVAS</td></tr>
+                <tr><td>Developer</td><td>Prachi Shankar Inamdar</td></tr>
+            </table>
+        </div>
+
+        <!-- Danger Zone -->
+        <div class="dashboard-panel danger-zone-panel" style="grid-column:1/-1;">
+            <div class="panel-title" style="color:#ff4444;">
+                <i style="stroke: #ff4444 !important;" data-lucide="triangle-alert"></i>
+                <span style="color:#ff4444;">Danger Zone</span>
+            </div>
+            <div class="data-action-row danger-row">
+                <div>
+                    <strong>Delete Account</strong>
+                    <p>Permanently delete your account and all associated data. Audit logs are retained. This cannot be undone.</p>
+                </div>
+                <button class="icon-btn danger-btn" onclick="openDeleteAccount()">
+                    <i data-lucide="user-x"></i> Delete Account
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <footer>&copy; 2026 &bull; Dev: <a style="text-decoration: none;" href="https://github.com/Psi-gh-11" target="_blank">Prachi Shankar Inamdar</a> &bull; Maint: <a style="text-decoration: none;" href="https://bel-india.in/">BEL</a> &bull; All Rights Reserved</footer>
+</div>
+
+<!-- ── OTP MODALS ──────────────────────────────────────────────────────────── -->
+
+<!-- Password Change Modal -->
+<div class="modal-overlay" id="pwdModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span>Change Password</span>
+            <button class="icon-btn" onclick="closeModal('pwdModal')"><i data-lucide="x"></i></button>
+        </div>
+        <div id="pwdStep1">
+            <p class="modal-info">OTP has been sent to your email. Enter it below.</p>
+            <div class="input-group"><i data-lucide="key"></i>
+                <input type="text" id="pwdOTP" placeholder="Enter 6-digit OTP" maxlength="6"></div>
+            <div class="input-group"><i data-lucide="lock"></i>
+                <input type="password" id="newPwd" placeholder="New Password"></div>
+            <div class="input-group"><i data-lucide="lock"></i>
+                <input type="password" id="confirmPwd" placeholder="Confirm New Password"></div>
+            <button class="submit-btn" onclick="confirmPasswordChange()">
+                <i data-lucide="check"></i> Confirm Change
+            </button>
+        </div>
+        <div id="modalMsg" class="settings-status" style="display:none;margin-top:15px;"></div>
+    </div>
+</div>
+
+<!-- Email Change Modal -->
+<div class="modal-overlay" id="emailModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span>Change Email</span>
+            <button class="icon-btn" onclick="closeModal('emailModal')"><i data-lucide="x"></i></button>
+        </div>
+        <p class="modal-info">OTP sent to your current email. Enter it to confirm the change.</p>
+        <div class="input-group"><i data-lucide="key"></i>
+            <input type="text" id="emailOTP" placeholder="Enter 6-digit OTP" maxlength="6"></div>
+        <button class="submit-btn" onclick="confirmEmailChange()">
+            <i data-lucide="check"></i> Confirm Change
+        </button>
+        <div id="emailModalMsg" class="settings-status" style="display:none;margin-top:15px;"></div>
+    </div>
+</div>
+
+<!-- Delete Account Modal (2FA) -->
+<div class="modal-overlay" id="deleteAccountModal">
+    <div class="modal-box">
+        <div class="modal-header" style="color:#ff4444;">
+            <span>Delete Account</span>
+            <button class="icon-btn" onclick="closeModal('deleteAccountModal')"><i data-lucide="x"></i></button>
+        </div>
+        <div style="background:rgba(255,68,68,0.1);border:1px solid #ff4444;padding:15px;margin-bottom:20px;">
+            <p style="color:#ff4444;font-family:monospace;font-size:0.65rem;line-height:1.8;margin:0;">
+                &#x26A0; This action is PERMANENT. All your scans, findings, and reports will be deleted. Audit logs are retained.
+            </p>
+        </div>
+        <p class="modal-info">OTP has been sent to your email. Enter OTP + password to confirm.</p>
+        <div class="input-group"><i data-lucide="key"></i>
+            <input type="text" id="delAccOTP" placeholder="Enter 6-digit OTP" maxlength="6"></div>
+        <div class="input-group"><i data-lucide="lock"></i>
+            <input type="password" id="delAccPwd" placeholder="Enter your password"></div>
+        <button class="submit-btn" style="background:#ff4444;border-color:#ff4444;" onclick="confirmDeleteAccount()">
+            <i data-lucide="trash-2"></i> Permanently Delete Account
+        </button>
+        <div id="delAccMsg" class="settings-status" style="display:none;margin-top:15px;"></div>
+    </div>
+</div>
+
+<script>
+// ── MODAL HELPERS ──────────────────────────────────────────────────────────────
+function openModal(id)  { document.getElementById(id).classList.add("open"); lucide.createIcons(); }
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+function showMsg(elId, text, isErr) {
+    const el = document.getElementById(elId);
+    el.style.display = "block";
+    el.className = "settings-status " + (isErr ? "status-err" : "status-ok");
+    el.textContent = text;
+}
+
+// ── SETTINGS SAVE ──────────────────────────────────────────────────────────────
+async function saveSettings() {
+    const body = new URLSearchParams({
+        recovery_email: document.getElementById("recoveryEmail").value,
+        monthly_digest: document.getElementById("monthlyDigest").checked ? "on" : "off",
+        ollama_model:   document.getElementById("ollamaModel").value,
+        ollama_url:     document.getElementById("ollamaUrl").value,
+    });
+    const res = await fetch("/settings/save", { method:"POST", body });
+    const d   = await res.json();
+    alert(d.success ? "Settings saved!" : "Error: " + d.error);
+}
+
+// ── PASSWORD CHANGE ────────────────────────────────────────────────────────────
+async function requestPasswordOTP() {
+    const useRecovery = document.querySelector("input[name=pwd_otp_dest]:checked").value === "recovery";
+    const res = await fetch("/settings/request_password_change", {
+        method:"POST",
+        headers:{"Content-Type":"application/x-www-form-urlencoded"},
+        body:`use_recovery=${useRecovery}`
+    });
+    const d = await res.json();
+    if (d.success) { openModal("pwdModal"); }
+    else alert("Error: " + d.error);
+}
+
+async function confirmPasswordChange() {
+    const body = new URLSearchParams({
+        otp:              document.getElementById("pwdOTP").value,
+        new_password:     document.getElementById("newPwd").value,
+        confirm_password: document.getElementById("confirmPwd").value,
+    });
+    const res = await fetch("/settings/confirm_password_change", { method:"POST", body });
+    const d   = await res.json();
+    showMsg("modalMsg", d.success ? "Password changed successfully!" : d.error, !d.success);
+    if (d.success) setTimeout(() => closeModal("pwdModal"), 2000);
+}
+
+// ── EMAIL CHANGE ───────────────────────────────────────────────────────────────
+async function requestEmailOTP() {
+    const newEmail = document.getElementById("newEmailInput").value;
+    if (!newEmail) { alert("Enter new email first."); return; }
+    const res = await fetch("/settings/request_email_change", { method:"POST" });
+    const d   = await res.json();
+    if (d.success) { openModal("emailModal"); }
+    else alert("Error: " + d.error);
+}
+
+async function confirmEmailChange() {
+    const body = new URLSearchParams({
+        otp:       document.getElementById("emailOTP").value,
+        new_email: document.getElementById("newEmailInput").value,
+    });
+    const res = await fetch("/settings/confirm_email_change", { method:"POST", body });
+    const d   = await res.json();
+    showMsg("emailModalMsg", d.success ? "Email changed!" : d.error, !d.success);
+    if (d.success) setTimeout(() => closeModal("emailModal"), 2000);
+}
+
+// ── OLLAMA TEST ────────────────────────────────────────────────────────────────
+function testOllama() {
+    const url    = document.getElementById("ollamaUrl").value;
+    const status = document.getElementById("ollamaStatus");
+    status.style.display = "block";
+    status.className = "settings-status status-pending";
+    status.textContent = "Testing...";
+    fetch(url.replace("/api/generate", "/api/tags"))
+        .then(r => r.json())
+        .then(() => { status.className = "settings-status status-ok"; status.textContent = "Connection OK"; })
+        .catch(() => { status.className = "settings-status status-err"; status.textContent = "Failed — is Ollama running?"; });
+}
+
+// ── DELETE ACCOUNT ─────────────────────────────────────────────────────────────
+async function openDeleteAccount() {
+    const res = await fetch("/account/request_delete", { method:"POST" });
+    const d   = await res.json();
+    if (d.success) openModal("deleteAccountModal");
+    else alert("Error: " + d.error);
+}
+
+async function confirmDeleteAccount() {
+    const body = new URLSearchParams({
+        otp:      document.getElementById("delAccOTP").value,
+        password: document.getElementById("delAccPwd").value,
+    });
+    const res = await fetch("/account/confirm_delete", { method:"POST", body });
+    const d   = await res.json();
+    if (d.success) { window.location.href = "/"; }
+    else showMsg("delAccMsg", d.error, true);
+}
+
+// ── MONTHLY REPORT ─────────────────────────────────────────────────────────────
+async function sendMonthlyReport() {
+    const body = new URLSearchParams({
+        month: document.getElementById("reportMonth").value,
+        year:  document.getElementById("reportYear").value,
+    });
+    const status = document.getElementById("monthlyStatus");
+    status.style.display = "block";
+    status.className = "settings-status status-pending";
+    status.textContent = "Generating and sending...";
+
+    const res = await fetch("/reports/monthly", { method:"POST", body });
+    const d   = await res.json();
+    status.className = "settings-status " + (d.success ? "status-ok" : "status-err");
+    status.textContent = d.success ? `Sent to ${d.sent_to}` : d.error;
+}
+
+// Format card toggle
+document.querySelectorAll(".format-card input[type=radio]").forEach(r => {
+    r.addEventListener("change", () => {
+        r.closest(".format-card").parentElement.querySelectorAll(".format-card").forEach(c => c.classList.remove("selected"));
+        r.closest(".format-card").classList.add("selected");
+    });
+});
+</script>
+<script src="./static/script.js"></script>
+<script>lucide.createIcons();</script>
+</body>
+</html>

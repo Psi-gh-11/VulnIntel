@@ -1,0 +1,10 @@
+venv/
+backend/__pycache__/
+backend/.envbackend/uploads/
+backend/.envbackend
+backend/.env
+backend/VulnIntelDB.db
+backend/reports/
+backend/uploads/
+__pycache__/
+*.pyc

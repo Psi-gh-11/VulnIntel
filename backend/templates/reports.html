@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VulnIntel - Reports</title>
+    <link rel="stylesheet" href="./static/styles.css">
+    <link rel="stylesheet" href="./static/styles_additions.css">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+<div class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+        <div class="logo">
+            <i class="brand-icon" data-lucide="bug-play"></i>
+            <span>VulnIntel</span>
+        </div>
+        <button class="toggle-btn" onclick="toggleSidebar()">
+            <i data-lucide="panel-left-close"></i>
+        </button>
+    </div>
+    <div class="sidebar-links">
+        <a href="/dashboard" class="{{ 'active-link' if request.path.startswith('/dashboard') else '' }}"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+        <a href="/upload" class="{{ 'active-link' if request.path.startswith('/upload') else '' }}"><i data-lucide="upload"></i><span>Upload Scan</span></a>
+        <a href="/analyze" class="{{ 'active-link' if request.path.startswith('/analyze') else '' }}"><i data-lucide="sparkle"></i><span>Analyze</span></a>
+        <a href="/alerts" class="{{ 'active-link' if request.path.startswith('/alerts') else '' }}"><i data-lucide="alert-triangle"></i><span>Alerts</span></a>
+        <a href="/reports" class="{{ 'active-link' if request.path.startswith('/reports') else '' }}"><i data-lucide="file-text"></i><span>Reports</span></a>
+        <a href="/history" class="{{ 'active-link' if request.path.startswith('/history') else '' }}"><i data-lucide="history"></i><span>History</span></a>
+        <a href="/settings" class="{{ 'active-link' if request.path.startswith('/settings') else '' }}"><i data-lucide="settings"></i><span>Settings</span></a>
+    </div>
+    <div class="sidebar-bottom">
+        <a href="/logout"><i data-lucide="log-out"></i><span>Logout</span></a>
+    </div>
+</div>
+    <div class="main-content">
+        <nav class="dashboard-navbar">
+            <button class="mobile-toggle" onclick="toggleSidebar()">
+                <i data-lucide="menu"></i>
+            </button>
+            <div>
+                <h2>Reports</h2>
+                <p>Generate, preview, and download VAPT reports</p>
+            </div>
+        </nav>
+
+        <!-- Top row: Generate + Existing Reports -->
+        <div class="page-grid-2" style="margin-bottom:25px;">
+
+            <!-- Generate Form -->
+            <div class="dashboard-panel">
+                <div class="panel-title">
+                    <i data-lucide="file-plus"></i>
+                    <span>Generate New Report</span>
+                </div>
+
+                {% if not scans %}
+                <div class="empty-state-inline">
+                    <i data-lucide="upload-cloud"></i>
+                    <p>No scans available. <a href="/upload">Upload a scan</a> first.</p>
+                </div>
+                {% else %}
+                <form action="/reports/generate" method="POST" id="reportForm">
+                    <label class="field-label">Select Scan</label>
+                    <div class="select-wrapper">
+                        <i data-lucide="layers"></i>
+                        <select name="scan_id" id="scanSelect" required>
+                            <option value="" disabled selected>— Choose a scan —</option>
+                            {% for scan in scans %}
+                            <option value="{{ scan.Scan_ID }}">
+                                {{ scan.Tool | upper }} • {{ scan.Target }} • {{ scan.Scanned_At[:10] }}
+                                ({{ scan.Vuln_Count }} findings)
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <i data-lucide="chevron-down" class="select-arrow"></i>
+                    </div>
+
+                    <label class="field-label">Format</label>
+                    <div class="format-selector">
+                        <label class="format-card selected" id="fmt-pdf">
+                            <input type="radio" name="format" value="PDF" checked>
+                            <i data-lucide="file-text"></i>
+                            <span>PDF</span>
+                        </label>
+                        <label class="format-card" id="fmt-html">
+                            <input type="radio" name="format" value="HTML">
+                            <i data-lucide="code"></i>
+                            <span>HTML</span>
+                        </label>
+                    </div>
+
+                    <div class="report-checklist">
+                        <p class="field-label">Report includes:</p>
+                        <ul>
+                            <li><i data-lucide="check"></i> Executive Summary (AI-generated)</li>
+                            <li><i data-lucide="check"></i> Risk Score Summary Table</li>
+                            <li><i data-lucide="check"></i> Full Findings with CVSS / EPSS / KEV</li>
+                            <li><i data-lucide="check"></i> AI-written Impact &amp; Remediation per finding</li>
+                            <li><i data-lucide="check"></i> Scan Metadata Appendix</li>
+                        </ul>
+                    </div>
+
+                    <div style="display:flex;gap:12px;margin-top:20px;">
+                        <button type="submit" class="submit-btn" style="margin-top:0;flex:1;">
+                            <i data-lucide="zap"></i> Generate
+                        </button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+
+            <!-- Existing Reports -->
+            <div class="dashboard-panel">
+                <div class="panel-title">
+                    <i data-lucide="archive"></i>
+                    <span>Generated Reports</span>
+                </div>
+                {% if not reports %}
+                <div class="empty-state-inline">
+                    <i data-lucide="file-x"></i>
+                    <p>No reports generated yet.</p>
+                </div>
+                {% else %}
+                <div class="report-list">
+                    {% for r in reports %}
+                    <div class="report-item">
+                        <div class="report-meta">
+                            <i data-lucide="file-text"></i>
+                            <div>
+                                <strong>{{ r.Title or "VAPT Report" }}</strong>
+                                <p>{{ r.Tool | upper if r.Tool else "" }} • {{ r.Target or "" }}</p>
+                                <small>{{ r.Generated_At[:16] }}</small>
+                            </div>
+                        </div>
+                        <div class="report-actions">
+                            <span class="format-tag">{{ r.Format }}</span>
+                            <button class="icon-btn" title="Preview"
+                                    data-report-id="{{ r.Report_ID }}"
+                                    onclick="openPreview(this.dataset.reportId)">
+                                <i data-lucide="eye"></i>
+                            </button>
+                            <a href="/reports/download/{{ r.Report_ID }}">
+                                <button class="icon-btn" title="Download">
+                                    <i data-lucide="download"></i>
+                                </button>
+                            </a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- AI Report Chat -->
+        <div class="dashboard-panel" style="margin-bottom:30px;">
+            <div class="panel-title">
+                <i data-lucide="bot"></i>
+                <span>AI Report Assistant</span>
+                <span style="color:rgba(41,223,255,0.4);font-size:0.5rem;margin-left:auto;">
+                    Ask AI to rewrite, summarise, or improve any section
+                </span>
+            </div>
+
+            {% if not reports %}
+            <div class="empty-state-inline">
+                <i data-lucide="message-circle"></i>
+                <p>Generate a report first, then use the assistant to refine it.</p>
+            </div>
+            {% else %}
+
+            <!-- Report selector for chat context -->
+            <div style="margin-bottom:20px;">
+                <label class="field-label">Report context for AI</label>
+                <div class="select-wrapper">
+                    <i data-lucide="file-text"></i>
+                    <select id="chatReportSelect">
+                        <option value="">— Select a report to discuss —</option>
+                        {% for r in reports %}
+                        <option value="{{ r.Report_ID }}">
+                            {{ r.Title or "VAPT Report" }} — {{ r.Generated_At[:10] }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <i data-lucide="chevron-down" class="select-arrow"></i>
+                </div>
+            </div>
+
+            <!-- Chat messages -->
+            <div class="chat-window" id="chatWindow">
+                <div class="chat-msg ai-msg">
+                    <span class="chat-role">AI</span>
+                    <p>Select a report above, then ask me anything — rewrite the executive summary, simplify a finding, explain a CVE in plain English, or suggest additional remediation steps.</p>
+                </div>
+            </div>
+
+            <!-- Chat input -->
+            <div class="chat-input-row">
+                <input type="text" id="chatInput"
+                       placeholder="e.g. Rewrite the executive summary for a non-technical audience..."
+                       onkeydown="if(event.key==='Enter') sendChat()">
+                <button class="icon-btn" id="chatSendBtn" onclick="sendChat()">
+                    <i data-lucide="send"></i>
+                </button>
+            </div>
+
+            <!-- Quick prompts -->
+            <div class="quick-prompts">
+                <span>Quick:</span>
+                <button class="quick-btn" onclick="fillPrompt('Rewrite the executive summary for a non-technical manager audience')">Executive summary</button>
+                <button class="quick-btn" onclick="fillPrompt('List all Critical and High findings in a simple bullet list with one-line descriptions')">Critical findings list</button>
+                <button class="quick-btn" onclick="fillPrompt('Write a remediation priority plan — what to fix first and why')">Remediation plan</button>
+                <button class="quick-btn" onclick="fillPrompt('Explain what EPSS and CISA KEV mean and why they matter for this report')">Explain scores</button>
+            </div>
+            {% endif %}
+        </div>
+
+        <footer>&copy; 2026 &bull; Dev: <a style="text-decoration: none;" href="https://github.com/Psi-gh-11" target="_blank">Prachi Shankar Inamdar</a> &bull; Maint: <a style="text-decoration: none;" href="https://bel-india.in/">BEL</a> &bull; All Rights Reserved</footer>
+    </div>
+
+    <!-- Preview Modal -->
+    <div class="preview-overlay" id="previewOverlay" onclick="closePreview()"></div>
+    <div class="preview-modal" id="previewModal">
+        <div class="preview-modal-header">
+            <span>Report Preview</span>
+            <div style="display:flex;gap:10px;align-items:center;">
+                <a id="previewDownloadBtn" href="#" class="icon-btn">
+                    <i data-lucide="download"></i> Download
+                </a>
+                <button class="icon-btn" onclick="closePreview()">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+        </div>
+        <iframe id="previewFrame" src="" frameborder="0"></iframe>
+    </div>
+
+    <script src="./static/script.js"></script>
+    <script>
+        lucide.createIcons();
+
+        // Format card radio highlight
+        document.querySelectorAll(".format-card input[type=radio]").forEach(r => {
+            r.addEventListener("change", () => {
+                document.querySelectorAll(".format-card").forEach(c => c.classList.remove("selected"));
+                r.closest(".format-card").classList.add("selected");
+            });
+        });
+
+        // ── PREVIEW ──────────────────────────────────────────────────────────
+        function openPreview(reportId) {
+            document.getElementById("previewFrame").src = `/reports/preview/${reportId}`;
+            document.getElementById("previewDownloadBtn").href = `/reports/download/${reportId}`;
+            document.getElementById("previewOverlay").classList.add("open");
+            document.getElementById("previewModal").classList.add("open");
+            lucide.createIcons();
+        }
+        function closePreview() {
+            document.getElementById("previewOverlay").classList.remove("open");
+            document.getElementById("previewModal").classList.remove("open");
+            document.getElementById("previewFrame").src = "";
+        }
+        document.addEventListener("keydown", e => {
+            if (e.key === "Escape") closePreview();
+        });
+
+        // ── AI CHAT ──────────────────────────────────────────────────────────
+        const chatWindow  = document.getElementById("chatWindow");
+        const chatInput   = document.getElementById("chatInput");
+        const chatSendBtn = document.getElementById("chatSendBtn");
+
+        function fillPrompt(text) {
+            chatInput.value = text;
+            chatInput.focus();
+        }
+
+        function appendMsg(role, text) {
+            const div  = document.createElement("div");
+            div.className = `chat-msg ${role === "AI" ? "ai-msg" : "user-msg"}`;
+            div.innerHTML = `<span class="chat-role">${role}</span><p>${text}</p>`;
+            chatWindow.appendChild(div);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        function appendTyping() {
+            const div = document.createElement("div");
+            div.className = "chat-msg ai-msg typing-indicator";
+            div.id = "typingDot";
+            div.innerHTML = `<span class="chat-role">AI</span><p>Thinking<span class="dots">...</span></p>`;
+            chatWindow.appendChild(div);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        function removeTyping() {
+            const el = document.getElementById("typingDot");
+            if (el) el.remove();
+        }
+
+        async function sendChat() {
+            const msg      = chatInput.value.trim();
+            const reportId = document.getElementById("chatReportSelect").value;
+
+            if (!msg) { chatInput.focus(); return; }
+            if (!reportId) {
+                appendMsg("AI", "Please select a report from the dropdown above first.");
+                return;
+            }
+
+            appendMsg("You", msg);
+            chatInput.value   = "";
+            chatSendBtn.disabled = true;
+            appendTyping();
+
+            try {
+                const res = await fetch("/reports/chat", {
+                    method:  "POST",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body:    `report_id=${reportId}&message=${encodeURIComponent(msg)}`,
+                });
+                const data = await res.json();
+                removeTyping();
+                appendMsg("AI", data.reply || "No response received.");
+            } catch (err) {
+                removeTyping();
+                appendMsg("AI", "Error contacting AI backend. Is Ollama running?");
+            } finally {
+                chatSendBtn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

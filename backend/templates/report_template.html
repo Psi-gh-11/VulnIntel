@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VAPT Report — {{ scan.Target }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        /* Self-contained — no external CSS dependency */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: #0B1020;
+            color: #29dfff;
+            font-family: "Press Start 2P", monospace;
+            font-size: 0.7rem;
+            line-height: 1.8;
+        }
+
+        /* ── COVER PAGE ── */
+        .cover {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 60px;
+            border-bottom: 4px solid #04ffab;
+        }
+        .cover-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+        .cover-logo {
+            color: #04ffab;
+            font-size: 1.2rem;
+        }
+        .cover-classification {
+            padding: 8px 18px;
+            border: 2px solid #ff4444;
+            color: #ff4444;
+            font-size: 0.6rem;
+        }
+        .cover-body {
+            text-align: center;
+            padding: 40px 0;
+        }
+        .cover-body h1 {
+            color: #04ffab;
+            font-size: clamp(1rem, 3vw, 2rem);
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+        .cover-body h2 {
+            color: #29dfff;
+            font-size: 1rem;
+            margin-bottom: 40px;
+        }
+        .cover-divider {
+            width: 200px;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #04ffab, transparent);
+            margin: 30px auto;
+        }
+        .cover-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .cover-meta-item {
+            background: rgba(4,255,171,0.05);
+            border: 1px solid rgba(4,255,171,0.3);
+            padding: 18px;
+            text-align: left;
+        }
+        .cover-meta-item span {
+            display: block;
+            color: #04ffab;
+            font-size: 0.5rem;
+            margin-bottom: 8px;
+        }
+        .cover-meta-item strong {
+            color: #29dfff;
+            font-size: 0.6rem;
+        }
+        .cover-footer {
+            text-align: center;
+            color: rgba(41,223,255,0.5);
+            font-size: 0.55rem;
+        }
+
+        /* ── REPORT BODY ── */
+        .report-body {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 60px 40px;
+        }
+
+        /* Section headings */
+        .section {
+            margin-bottom: 50px;
+        }
+        .section-heading {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            color: #04ffab;
+            font-size: 0.9rem;
+            margin-bottom: 25px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid rgba(4,255,171,0.3);
+        }
+        .section-num {
+            width: 36px;
+            height: 36px;
+            background: rgba(4,255,171,0.1);
+            border: 1px solid #04ffab;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.6rem;
+            flex-shrink: 0;
+        }
+
+        /* Executive Summary */
+        .exec-summary {
+            background: rgba(4,255,171,0.05);
+            border-left: 4px solid #04ffab;
+            padding: 25px 30px;
+            font-family: monospace;
+            font-size: 0.8rem;
+            line-height: 2;
+            color: #29dfff;
+        }
+
+        /* Risk gauge row */
+        .risk-overview-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .risk-card {
+            background: #111827;
+            border: 1px solid rgba(4,255,171,0.3);
+            padding: 20px;
+            text-align: center;
+        }
+        .risk-card span {
+            display: block;
+            color: rgba(41,223,255,0.6);
+            font-size: 0.5rem;
+            margin-bottom: 10px;
+            font-family: monospace;
+        }
+        .risk-card strong {
+            font-size: 1.2rem;
+            color: #04ffab;
+        }
+        .risk-card.critical strong { color: #ff4444; }
+        .risk-card.high    strong { color: #ff8c00; }
+        .risk-card.medium  strong { color: #ffb300; }
+        .risk-card.low     strong { color: #04ffab; }
+
+        /* Tables */
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        .report-table th {
+            text-align: left;
+            color: #04ffab;
+            padding: 14px 16px;
+            border-bottom: 2px solid #04ffab;
+            font-size: 0.6rem;
+        }
+        .report-table td {
+            color: #29dfff;
+            padding: 14px 16px;
+            border-bottom: 1px solid rgba(4,255,171,0.1);
+            font-family: monospace;
+            font-size: 0.7rem;
+            vertical-align: top;
+        }
+        .report-table tr:hover td {
+            background: rgba(4,255,171,0.03);
+        }
+
+        /* Severity badges */
+        .badge {
+            padding: 3px 10px;
+            font-size: 0.5rem;
+            border: 1px solid;
+            display: inline-block;
+            font-family: "Press Start 2P", monospace;
+        }
+        .badge-critical { color: #ff4444; border-color: #ff4444; background: rgba(255,68,68,0.1); }
+        .badge-high     { color: #ff8c00; border-color: #ff8c00; background: rgba(255,140,0,0.1); }
+        .badge-medium   { color: #ffb300; border-color: #ffb300; background: rgba(255,179,0,0.1); }
+        .badge-low      { color: #04ffab; border-color: #04ffab; background: rgba(4,255,171,0.1); }
+        .badge-info     { color: #29dfff; border-color: #29dfff; background: rgba(41,223,255,0.1); }
+        .badge-kev      { color: #ff4444; border-color: #ff4444; background: rgba(255,68,68,0.1); }
+
+        /* Individual finding cards */
+        .finding-card {
+            background: #111827;
+            border: 1px solid rgba(4,255,171,0.2);
+            margin-bottom: 25px;
+            overflow: hidden;
+        }
+        .finding-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            background: rgba(4,255,171,0.05);
+            border-bottom: 1px solid rgba(4,255,171,0.2);
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        .finding-card-header h4 {
+            color: #04ffab;
+            font-size: 0.65rem;
+        }
+        .finding-card-body {
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 20px;
+        }
+        .finding-scores {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .score-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: rgba(4,255,171,0.03);
+            border: 1px solid rgba(4,255,171,0.15);
+        }
+        .score-row span { color: rgba(41,223,255,0.6); font-family: monospace; font-size: 0.65rem; }
+        .score-row strong { color: #04ffab; font-size: 0.65rem; }
+        .finding-text h5 {
+            color: #04ffab;
+            font-size: 0.6rem;
+            margin: 0 0 8px 0;
+        }
+        .finding-text p {
+            color: #29dfff;
+            font-family: monospace;
+            font-size: 0.7rem;
+            line-height: 1.8;
+            margin-bottom: 15px;
+        }
+        .finding-text ul {
+            margin-left: 20px;
+            color: #29dfff;
+            font-family: monospace;
+            font-size: 0.7rem;
+            line-height: 2;
+        }
+        .kev-notice {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 15px;
+            background: rgba(255,68,68,0.1);
+            border: 1px solid #ff4444;
+            color: #ff4444;
+            font-size: 0.55rem;
+            margin-bottom: 12px;
+        }
+
+        /* Appendix */
+        .appendix-table td:first-child {
+            color: #04ffab;
+            width: 35%;
+            font-family: "Press Start 2P", monospace;
+            font-size: 0.6rem;
+        }
+
+        /* Page footer (for print) */
+        .report-footer {
+            text-align: center;
+            padding: 40px;
+            border-top: 2px solid rgba(4,255,171,0.2);
+            color: rgba(41,223,255,0.4);
+            font-size: 0.5rem;
+        }
+
+        /* Print styles */
+        @media print {
+            body { background: white; color: #000; }
+            .cover { page-break-after: always; }
+            .section { page-break-inside: avoid; }
+            .finding-card { page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── COVER PAGE ──────────────────────────────────────────────────────────── -->
+<div class="cover">
+    <div class="cover-top">
+        <div class="cover-logo">VulnIntel</div>
+        <div class="cover-classification">CONFIDENTIAL</div>
+    </div>
+
+    <div class="cover-body">
+        <h1>Vulnerability Assessment &amp;<br>Penetration Testing Report</h1>
+        <h2>{{ scan.Target }}</h2>
+        <div class="cover-divider"></div>
+        <div class="cover-meta-grid">
+            <div class="cover-meta-item">
+                <span>Target</span>
+                <strong>{{ scan.Target }}</strong>
+            </div>
+            <div class="cover-meta-item">
+                <span>Tool Used</span>
+                <strong>{{ scan.Tool | upper }}</strong>
+            </div>
+            <div class="cover-meta-item">
+                <span>Asset Criticality</span>
+                <strong>{{ scan.Criticality }}</strong>
+            </div>
+            <div class="cover-meta-item">
+                <span>Scan Date</span>
+                <strong>{{ scan.Scanned_At[:10] }}</strong>
+            </div>
+            <div class="cover-meta-item">
+                <span>Total Findings</span>
+                <strong>{{ vulns | length }}</strong>
+            </div>
+            <div class="cover-meta-item">
+                <span>Report Generated By</span>
+                <strong>{{ analyst }}</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="cover-footer">
+        &copy; 2026 VulnIntel &bull; Developed by Prachi Shankar Inamdar &bull; BEL VAPT Internship
+    </div>
+</div>
+
+<!-- ── REPORT BODY ─────────────────────────────────────────────────────────── -->
+<div class="report-body">
+
+    <!-- 1. Executive Summary -->
+    <div class="section">
+        <div class="section-heading">
+            <div class="section-num">01</div>
+            Executive Summary
+        </div>
+
+        <div class="risk-overview-row">
+            <div class="risk-card critical">
+                <span>Critical</span>
+                <strong>{{ stats.critical_count }}</strong>
+            </div>
+            <div class="risk-card high">
+                <span>High</span>
+                <strong>{{ stats.high_count }}</strong>
+            </div>
+            <div class="risk-card medium">
+                <span>Medium</span>
+                <strong>{{ stats.medium_count }}</strong>
+            </div>
+            <div class="risk-card low">
+                <span>Low</span>
+                <strong>{{ stats.low_count }}</strong>
+            </div>
+            <div class="risk-card">
+                <span>Avg Risk Score</span>
+                <strong>{{ stats.average_risk }}%</strong>
+            </div>
+            <div class="risk-card">
+                <span>Highest CVSS</span>
+                <strong>{{ stats.highest_cvss }}</strong>
+            </div>
+        </div>
+
+        {% set top_enriched = enriched | first %}
+        {% if top_enriched and top_enriched.LLM_Summary %}
+        <div class="exec-summary">
+            {{ top_enriched.LLM_Summary }}
+        </div>
+        {% else %}
+        <div class="exec-summary">
+            This assessment of {{ scan.Target }} identified {{ vulns | length }} findings
+            across {{ stats.critical_count }} Critical, {{ stats.high_count }} High,
+            {{ stats.medium_count }} Medium, and {{ stats.low_count }} Low severity categories.
+            Immediate remediation is recommended for all Critical and High findings.
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- 2. Risk Summary Table -->
+    <div class="section">
+        <div class="section-heading">
+            <div class="section-num">02</div>
+            Risk Summary
+        </div>
+        <div style="overflow-x:auto;">
+            <table class="report-table">
+                <thead>
+                    <tr>
+                        <th>CVE</th>
+                        <th>CVSS</th>
+                        <th>EPSS %</th>
+                        <th>KEV</th>
+                        <th>CWE</th>
+                        <th>Risk %</th>
+                        <th>Severity</th>
+                        <th>Host</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in vulns %}
+                    <tr>
+                        <td>{{ v.CVE or "N/A" }}</td>
+                        <td>{{ v.CVSS }}</td>
+                        <td>
+                            {% set e = enrichment_map.get(v.Vuln_ID) %}
+                            {{ "%.1f" | format((e.EPSS_Score if e else 0) * 100) }}%
+                        </td>
+                        <td>
+                            {% if e and e.KEV_Flag %}
+                            <span class="badge badge-kev">YES</span>
+                            {% else %}No{% endif %}
+                        </td>
+                        <td>{{ v.CWE or "N/A" }}</td>
+                        <td>{{ v.Risk_Score }}%</td>
+                        <td>
+                            <span class="badge badge-{{ v.Severity | lower }}">
+                                {{ v.Severity }}
+                            </span>
+                        </td>
+                        <td>{{ v.Host }}{% if v.Port %}:{{ v.Port }}{% endif %}</td>
+                        <td>{{ v.Status }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 3. Detailed Findings -->
+    <div class="section">
+        <div class="section-heading">
+            <div class="section-num">03</div>
+            Detailed Findings
+        </div>
+
+        {% for v in vulns %}
+        {% set e = enrichment_map.get(v.Vuln_ID) %}
+        <div class="finding-card">
+            <div class="finding-card-header">
+                <h4>{{ loop.index }}. {{ v.CVE or "Finding — " ~ v.Service or "Open Port" }}</h4>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                    <span class="badge badge-{{ v.Severity | lower }}">{{ v.Severity }}</span>
+                    {% if e and e.KEV_Flag %}
+                    <span class="badge badge-kev">CISA KEV</span>
+                    {% endif %}
+                    <span style="color:rgba(41,223,255,0.5);font-size:0.55rem;">
+                        Risk: {{ v.Risk_Score }}%
+                    </span>
+                </div>
+            </div>
+
+            <div class="finding-card-body">
+                <!-- Left: scores -->
+                <div class="finding-scores">
+                    <div class="score-row">
+                        <span>CVSS</span>
+                        <strong>{{ v.CVSS }}</strong>
+                    </div>
+                    <div class="score-row">
+                        <span>EPSS</span>
+                        <strong>{{ "%.1f" | format((e.EPSS_Score if e else 0) * 100) }}%</strong>
+                    </div>
+                    <div class="score-row">
+                        <span>CWE</span>
+                        <strong>{{ v.CWE or "N/A" }}</strong>
+                    </div>
+                    <div class="score-row">
+                        <span>Host</span>
+                        <strong>{{ v.Host }}</strong>
+                    </div>
+                    <div class="score-row">
+                        <span>Port</span>
+                        <strong>{{ v.Port or "—" }}/{{ v.Protocol or "—" }}</strong>
+                    </div>
+                    <div class="score-row">
+                        <span>Service</span>
+                        <strong>{{ v.Service or "—" }}</strong>
+                    </div>
+                    <div class="score-row">
+                        <span>Status</span>
+                        <strong>{{ v.Status }}</strong>
+                    </div>
+                    <div class="score-row">
+                        <span>Risk Score</span>
+                        <strong style="color:#ff8c00">{{ v.Risk_Score }}%</strong>
+                    </div>
+                </div>
+
+                <!-- Right: text -->
+                <div class="finding-text">
+                    {% if e and e.KEV_Flag %}
+                    <div class="kev-notice">
+                        ⚠ This CVE appears in the CISA Known Exploited Vulnerabilities catalog.
+                        Active exploitation by threat actors has been confirmed.
+                    </div>
+                    {% endif %}
+
+                    <h5>Description</h5>
+                    <p>{{ e.NVD_Description if e and e.NVD_Description else v.Description or "No description available." }}</p>
+
+                    {% if e and e.LLM_Summary %}
+                    <h5>Technical &amp; Business Impact</h5>
+                    <p>{{ e.LLM_Summary }}</p>
+                    {% endif %}
+
+                    {% if e and e.LLM_Remediation %}
+                    <h5>Remediation</h5>
+                    <ul>
+                        {% for line in e.LLM_Remediation.split('\n') %}
+                        {% if line.strip() %}
+                        <li>{{ line.strip().lstrip('-').strip() }}</li>
+                        {% endif %}
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+
+                    {% if e and e.NVD_References %}
+                    <h5>References</h5>
+                    <ul>
+                        {% for ref in e.NVD_References.split(' | ') %}
+                        <li><a href="{{ ref }}" style="color:#04ffab;">{{ ref }}</a></li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- 4. Appendix -->
+    <div class="section">
+        <div class="section-heading">
+            <div class="section-num">04</div>
+            Appendix — Scan Metadata
+        </div>
+        <table class="report-table appendix-table">
+            <tr><td>Scan ID</td><td>{{ scan.Scan_ID }}</td></tr>
+            <tr><td>Tool</td><td>{{ scan.Tool | upper }}</td></tr>
+            <tr><td>Target</td><td>{{ scan.Target }}</td></tr>
+            <tr><td>Asset Criticality</td><td>{{ scan.Criticality }}</td></tr>
+            <tr><td>Scan Date</td><td>{{ scan.Scanned_At }}</td></tr>
+            <tr><td>Report Generated</td><td>{{ generated_at }}</td></tr>
+            <tr><td>Analyst</td><td>{{ analyst }}</td></tr>
+            <tr><td>Total Findings</td><td>{{ vulns | length }}</td></tr>
+            <tr><td>Critical</td><td>{{ stats.critical_count }}</td></tr>
+            <tr><td>High</td><td>{{ stats.high_count }}</td></tr>
+            <tr><td>Medium</td><td>{{ stats.medium_count }}</td></tr>
+            <tr><td>Low</td><td>{{ stats.low_count }}</td></tr>
+            <tr><td>Avg Risk Score</td><td>{{ stats.average_risk }}%</td></tr>
+            <tr><td>Highest CVSS</td><td>{{ stats.highest_cvss }}</td></tr>
+            <tr><td>Most Common CWE</td><td>{{ stats.common_cwe }}</td></tr>
+            <tr><td>False Positives</td><td>{{ stats.false_positives }}</td></tr>
+            <tr><td>Enrichment Sources</td><td>NVD API, EPSS (FIRST.org), CISA KEV</td></tr>
+            <tr><td>LLM Backend</td><td>Ollama (local)</td></tr>
+            <tr><td>Platform</td><td>VulnIntel v1.0.0</td></tr>
+        </table>
+    </div>
+
+</div>
+
+<div class="report-footer">
+    &copy; 2026 VulnIntel &bull; Developed by Prachi Shankar Inamdar &bull;
+    BEL VAPT Internship &bull; CONFIDENTIAL — Do not distribute
+</div>
+
+</body>
+</html>

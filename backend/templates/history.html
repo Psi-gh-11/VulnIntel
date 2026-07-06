@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VulnIntel - History</title>
+    <link rel="stylesheet" href="./static/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+        <div class="logo">
+            <i class="brand-icon" data-lucide="bug-play"></i>
+            <span>VulnIntel</span>
+        </div>
+        <button class="toggle-btn" onclick="toggleSidebar()">
+            <i data-lucide="panel-left-close"></i>
+        </button>
+    </div>
+    <div class="sidebar-links">
+        <a href="/dashboard" class="{{ 'active-link' if request.path.startswith('/dashboard') else '' }}"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+        <a href="/upload" class="{{ 'active-link' if request.path.startswith('/upload') else '' }}"><i data-lucide="upload"></i><span>Upload Scan</span></a>
+        <a href="/analyze" class="{{ 'active-link' if request.path.startswith('/analyze') else '' }}"><i data-lucide="sparkle"></i><span>Analyze</span></a>
+        <a href="/alerts" class="{{ 'active-link' if request.path.startswith('/alerts') else '' }}"><i data-lucide="alert-triangle"></i><span>Alerts</span></a>
+        <a href="/reports" class="{{ 'active-link' if request.path.startswith('/reports') else '' }}"><i data-lucide="file-text"></i><span>Reports</span></a>
+        <a href="/history" class="{{ 'active-link' if request.path.startswith('/history') else '' }}"><i data-lucide="history"></i><span>History</span></a>
+        <a href="/settings" class="{{ 'active-link' if request.path.startswith('/settings') else '' }}"><i data-lucide="settings"></i><span>Settings</span></a>
+    </div>
+    <div class="sidebar-bottom">
+        <a href="/logout"><i data-lucide="log-out"></i><span>Logout</span></a>
+    </div>
+</div>
+    <div class="main-content">
+        <nav class="dashboard-navbar">
+            <button class="mobile-toggle" onclick="toggleSidebar()">
+                <i data-lucide="menu"></i>
+            </button>
+            <div>
+                <h2>History</h2>
+                <p>All past scans and their results</p>
+            </div>
+        </nav>
+
+        {% if not scans %}
+        <div class="empty-state">
+            <i data-lucide="clock"></i>
+            <h3>No Scan History</h3>
+            <p>Your past scans will appear here.</p>
+            <a href="/upload"><button>Run First Scan</button></a>
+        </div>
+
+        {% else %}
+
+        <!-- Summary Cards -->
+        <div class="overview-grid" style="margin-bottom:25px;">
+            <div class="overview-card">
+                <i data-lucide="scan-line"></i>
+                <h3>Total Scans</h3>
+                <h1>{{ scans | length }}</h1>
+            </div>
+            <div class="overview-card">
+                <i data-lucide="check-circle"></i>
+                <h3>Completed</h3>
+                <h1>{{ scans | selectattr("Status", "equalto", "Complete") | list | length }}</h1>
+            </div>
+            <div class="overview-card">
+                <i data-lucide="clock"></i>
+                <h3>Processing</h3>
+                <h1>{{ scans | selectattr("Status", "equalto", "Processing") | list | length }}</h1>
+            </div>
+            <div class="overview-card">
+                <i data-lucide="x-circle"></i>
+                <h3>Failed</h3>
+                <h1>{{ scans | selectattr("Status", "equalto", "Failed") | list | length }}</h1>
+            </div>
+        </div>
+
+        <!-- Scans Table -->
+        <div class="dashboard-panel">
+            <div class="panel-title">
+                <i data-lucide="history"></i>
+                <span>Scan Log</span>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Tool</th>
+                            <th>Target</th>
+                            <th>Criticality</th>
+                            <th>Findings</th>
+                            <th>Critical</th>
+                            <th>High</th>
+                            <th>Medium</th>
+                            <th>Low</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for scan in scans %}
+                        <tr>
+                            <td>{{ scan.Scan_ID }}</td>
+                            <td><span class="export-badge {{ scan.Tool }}-badge">{{ scan.Tool | upper }}</span></td>
+                            <td>{{ scan.Target }}</td>
+                            <td>{{ scan.Criticality }}</td>
+                            <td>{{ scan.Vuln_Count }}</td>
+                            <td class="count-critical">{{ scan.Critical_Count }}</td>
+                            <td class="count-high">{{ scan.High_Count }}</td>
+                            <td class="count-medium">{{ scan.Medium_Count }}</td>
+                            <td class="count-low">{{ scan.Low_Count }}</td>
+                            <td>
+                                <span class="severity-badge sev-{{ scan.Status | lower }}">
+                                    {{ scan.Status }}
+                                </span>
+                            </td>
+                            <td>{{ scan.Scanned_At[:16] }}</td>
+                            <td>
+                                <div style="display:flex;gap:8px;">
+                                    <a href="/analyze?scan_id={{ scan.Scan_ID }}">
+                                        <button class="icon-btn" title="Analyze">
+                                            <i data-lucide="sparkle"></i>
+                                        </button>
+                                    </a>
+                                    <a href="/reports?scan_id={{ scan.Scan_ID }}">
+                                        <button class="icon-btn" title="Report">
+                                            <i data-lucide="file-text"></i>
+                                        </button>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+       <footer>&copy; 2026 &bull; Dev: <a style="text-decoration: none;" href="https://github.com/Psi-gh-11" target="_blank">Prachi Shankar Inamdar</a> &bull; Maint: <a style="text-decoration: none;" href="https://bel-india.in/">BEL</a> &bull; All Rights Reserved</footer>
+    </div>
+
+    <script src="./static/script.js"></script>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

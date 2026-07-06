@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VulnIntel - Analyze</title>
+    <link rel="stylesheet" href="./static/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+            <div class="logo">
+                <i class="brand-icon" data-lucide="bug-play"></i>
+                <span>VulnIntel</span>
+            </div>
+            <button class="toggle-btn" onclick="toggleSidebar()">
+                <i data-lucide="panel-left-close"></i>
+            </button>
+        </div>
+        <div class="sidebar-links">
+            <a href="/dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+            <a href="/upload"><i data-lucide="upload"></i><span>Upload Scan</span></a>
+            <a href="/analyze" class="active-link"><i data-lucide="sparkle"></i><span>Analyze</span></a>
+            <a href="/reports"><i data-lucide="file-text"></i><span>Reports</span></a>
+            <a href="/history"><i data-lucide="history"></i><span>History</span></a>
+            <a href="/settings"><i data-lucide="settings"></i><span>Settings</span></a>
+        </div>
+        <div class="sidebar-bottom">
+            <a href="/logout"><i data-lucide="log-out"></i><span>Logout</span></a>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <nav class="dashboard-navbar">
+            <button class="mobile-toggle" onclick="toggleSidebar()">
+                <i data-lucide="menu"></i>
+            </button>
+            <div>
+                <h2>Analyze</h2>
+                <p>Review findings, edit AI output, update status</p>
+            </div>
+        </nav>
+
+        {% if not scans %}
+        <!-- Empty State -->
+        <div class="empty-state">
+            <i data-lucide="scan-search"></i>
+            <h3>No Scans Yet</h3>
+            <p>Upload a scan file to begin vulnerability analysis.</p>
+            <a href="/upload"><button>Upload First Scan</button></a>
+        </div>
+
+        {% else %}
+
+        <!-- Scan Selector -->
+        <div class="dashboard-panel" style="margin-bottom:25px;">
+            <div class="panel-title">
+                <i data-lucide="layers"></i>
+                <span>Select Scan</span>
+            </div>
+            <div class="scan-selector-row">
+                {% for scan in scans %}
+                <a href="/analyze?scan_id={{ scan.Scan_ID }}"
+                   class="scan-chip {% if selected and selected.Scan_ID == scan.Scan_ID %}scan-chip-active{% endif %}">
+                    <span class="chip-tool">{{ scan.Tool | upper }}</span>
+                    <span>{{ scan.Target }}</span>
+                    <span class="chip-date">{{ scan.Scanned_At[:10] }}</span>
+                    <span class="severity-badge sev-{{ scan.Status | lower }}">{{ scan.Status }}</span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+
+        {% if selected %}
+        <!-- Scan Meta -->
+        <div class="overview-grid" style="margin-bottom:25px;">
+            <div class="overview-card">
+                <i data-lucide="crosshair"></i>
+                <h3>Target</h3>
+                <h1 style="font-size:0.9rem;">{{ selected.Target }}</h1>
+            </div>
+            <div class="overview-card">
+                <i data-lucide="wrench"></i>
+                <h3>Tool</h3>
+                <h1 style="font-size:0.9rem;">{{ selected.Tool | upper }}</h1>
+            </div>
+            <div class="overview-card">
+                <i data-lucide="shield"></i>
+                <h3>Criticality</h3>
+                <h1 style="font-size:0.9rem;">{{ selected.Criticality }}</h1>
+            </div>
+            <div class="overview-card">
+                <i data-lucide="bug"></i>
+                <h3>Total Findings</h3>
+                <h1>{{ vulns | length }}</h1>
+            </div>
+        </div>
+        {% if not vulns %}
+        <div class="empty-state">
+            <i data-lucide="loader"></i>
+            <h3>Processing...</h3>
+            <p>Enrichment pipeline is running. Refresh in 30 seconds.</p>
+        </div>
+        {% else %}
+
+        <!-- Vulnerability Table -->
+        <div class="dashboard-panel" style="margin-bottom:25px;">
+            <div class="panel-title">
+                <i data-lucide="table-properties"></i>
+                <span>Findings — {{ selected.Target }}</span>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>CVE</th>
+                            <th>CVSS</th>
+                            <th>CWE</th>
+                            <th>Severity</th>
+                            <th>Risk %</th>
+                            <th>Host</th>
+                            <th>Port</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for v in vulns %}
+                        <tr class="vuln-row" onclick="openDetail({{ v.Vuln_ID }})" style="cursor:pointer;">
+                            <td>{{ v.CVE or "N/A" }}</td>
+                            <td>{{ v.CVSS }}</td>
+                            <td>{{ v.CWE or "N/A" }}</td>
+                            <td><span class="severity-badge sev-{{ v.Severity | lower }}">{{ v.Severity }}</span></td>
+                            <td><span class="risk-pill" data-risk="{{ v.Risk_Score }}">{{ v.Risk_Score }}%</span></td>
+                            <td>{{ v.Host }}</td>
+                            <td>{{ v.Port or "—" }}</td>
+                            <td>
+                                <select class="status-select"
+                                        data-vuln="{{ v.Vuln_ID }}"
+                                        onchange="updateStatus(this)"
+                                        onclick="event.stopPropagation()">
+                                    <option {% if v.Status == 'Open' %}selected{% endif %}>Open</option>
+                                    <option {% if v.Status == 'In Progress' %}selected{% endif %}>In Progress</option>
+                                    <option {% if v.Status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                                    <option {% if v.Status == 'False Positive' %}selected{% endif %}>False Positive</option>
+                                </select>
+                            </td>
+                            <td onclick="event.stopPropagation()">
+                                <button class="icon-btn" onclick="openDetail({{ v.Vuln_ID }})">
+                                    <i data-lucide="eye"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+        {% endif %}
+        {% endif %}
+        <!-- AI Report Assistant — Analyze page version -->
+        <div class="dashboard-panel" style="margin-bottom:30px;">
+            <div class="panel-title">
+                <i data-lucide="bot"></i>
+                <span>AI Analyst Assistant</span>
+                <span style="color:rgba(41,223,255,0.4);font-size:0.5rem;margin-left:auto;">
+                    Ask AI to rewrite, summarise, or improve any section
+                </span>
+            </div>
+
+            <label class="field-label">Scan context for AI</label>
+            <div class="select-wrapper" style="margin-bottom:20px;">
+                <i data-lucide="file-text"></i>
+                <select id="analyzeContextSelect" onchange="window.location.href='/analyze?scan_id='+this.value">
+                    <option value="">— Select a scan to review —</option>
+                    {% for scan in scans %}
+                    <option value="{{ scan.Scan_ID }}" {% if selected and selected.Scan_ID == scan.Scan_ID %}selected{% endif %}>
+                        {{ scan.Tool | upper }} • {{ scan.Target }} • {{ scan.Scanned_At[:10] }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <i data-lucide="chevron-down" class="select-arrow"></i>
+            </div>
+
+            {% if not vulns %}
+            <div class="empty-state-inline">
+                <i data-lucide="bot-off"></i>
+                <p>Select a scan above, then ask me anything — rewrite the executive summary, simplify a finding, explain a CVE in plain English, or suggest additional remediation steps.</p>
+            </div>
+            {% else %}
+            <div class="chat-window" id="analyzeChatWindow">
+                <div class="chat-msg ai-msg">
+                    <span class="chat-role">AI</span>
+                    <p>I have context on {{ vulns | length }} findings for {{ selected.Target }}. Ask me what to prioritize, how to remediate, or anything else.</p>
+                </div>
+            </div>
+            <div class="chat-input-row">
+                <input type="text" id="analyzeChatInput"
+                    placeholder="e.g. Rewrite the executive summary for a non-technical audience..."
+                    onkeydown="if(event.key==='Enter') sendAnalyzeChat()">
+                <button class="icon-btn" id="analyzeSendBtn" onclick="sendAnalyzeChat()">
+                    <i data-lucide="send"></i>
+                </button>
+            </div>
+            <div class="quick-prompts">
+                <span>Quick:</span>
+                <button class="quick-btn" onclick="fillAnalyzePrompt('Analyze this scan for me and explain the findings')">Analysis of scan</button>
+                <button class="quick-btn" onclick="fillAnalyzePrompt('Give me a numbered priority list of what to fix first')">Priority list</button>
+                <button class="quick-btn" onclick="fillAnalyzePrompt('Write a remediation plan for the top 3 findings')">Remediation plan</button>
+                <button class="quick-btn" onclick="fillAnalyzePrompt('What is the highest-risk finding and why?')">Top risk</button>
+            </div>
+            {% endif %}
+        </div>
+        <footer>&copy; 2026 VulnIntel • Developed by Prachi Shankar Inamdar. All Rights Reserved.</footer>
+    </div>
+
+    <!-- Detail Drawer -->
+    <div class="detail-overlay" id="overlay" onclick="closeDetail()"></div>
+    <div class="detail-drawer" id="drawer">
+        <div class="drawer-header">
+            <span id="drawerTitle">Finding Detail</span>
+            <button class="icon-btn" onclick="closeDetail()"><i data-lucide="x"></i></button>
+        </div>
+        <div class="drawer-body" id="drawerBody">
+            <p>Loading...</p>
+        </div>
+    </div>
+    <script>
+        const vulns = {{ vulns | tojson if vulns else "[]" | safe }};
+        const analyzeScanId = {{ selected.Scan_ID if selected else 'null' }};
+
+        function fillAnalyzePrompt(t) { document.getElementById("analyzeChatInput").value = t; }
+
+        async function sendAnalyzeChat() {
+            const input = document.getElementById("analyzeChatInput");
+            const msg = input.value.trim();
+            if (!msg || !analyzeScanId) return;
+            const win = document.getElementById("analyzeChatWindow");
+            const btn = document.getElementById("analyzeSendBtn");
+
+            appendAnalyzeMsg("You", msg);
+            input.value = "";
+            btn.disabled = true;
+
+            const typing = document.createElement("div");
+            typing.className = "chat-msg ai-msg";
+            typing.id = "analyzeTyping";
+            typing.innerHTML = `<span class="chat-role">AI</span><p>Analysing<span class="dots">...</span></p>`;
+            win.appendChild(typing);
+            win.scrollTop = win.scrollHeight;
+
+            try {
+                const res = await fetch("/analyze/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body: `scan_id=${analyzeScanId}&message=${encodeURIComponent(msg)}`,
+                });
+                const data = await res.json();
+                document.getElementById("analyzeTyping")?.remove();
+                appendAnalyzeMsg("AI", (data.reply || "No response.").replace(/\n/g, "<br>"));
+            } catch {
+                document.getElementById("analyzeTyping")?.remove();
+                appendAnalyzeMsg("AI", "Error — is Ollama running?");
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function appendAnalyzeMsg(role, text) {
+            const win = document.getElementById("analyzeChatWindow");
+            const div = document.createElement("div");
+            div.className = `chat-msg ${role === "AI" ? "ai-msg" : "user-msg"}`;
+            div.innerHTML = `<span class="chat-role">${role}</span><p>${text}</p>`;
+            win.appendChild(div);
+            win.scrollTop = win.scrollHeight;
+        }
+    </script>
+    <script src="./static/script.js"></script>
+    <script src="./static/analyze.js"></script>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

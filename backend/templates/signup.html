@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VulnIntel - Sign Up</title>
+    <link rel="stylesheet" href="./static/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">
+            <i class="brand-icon" data-lucide="fingerprint"></i>
+            <span>VulnIntel</span>
+        </div>
+        <div class="nav-links">
+            <a href="/">
+                <button>Home</button>
+            </a>
+            <a href="/login">
+                <button>Login</button>
+            </a>
+            <a href="/signup">
+                <button>Sign Up</button>
+            </a>
+        </div>
+    </nav>
+    <div class="signup">
+        <p class="signup-heading">
+            Create an account to get started!
+        </p>
+        <div class="signup-form">
+            <div class="top-text">
+                <div id="icon"><i></i></div>
+                <div class="text">
+                    <h2 style="color: #29dfff;">VulnIntel</h2>
+                    <p>AI Threat Intelligence Platform</p>
+                </div>
+            </div>
+            <form action="/signup" method="POST">
+                <label>Username</label>
+                <div class="input-group">
+                    <i data-lucide="user"></i>
+                    <input type="text" name="username" placeholder="Create a Username:" required>
+                </div>
+                <label>Email</label>
+                <div class="input-group">
+                    <i data-lucide="mail"></i>
+                    <input type="text" name="email" placeholder="Enter your mail:" required>
+                </div>
+                <label>Password</label> 
+                <div class="input-group">
+                    <i data-lucide="lock"></i>
+                    <input type="password" id="password" name="password" placeholder="Create a Password:" required>
+                    <i class="eye" onclick="togglePassword('password')" data-lucide="eye" id="eye_pwd"></i>
+                </div>
+                <label>Confirm Password</label> 
+                <div class="input-group">
+                    <i data-lucide="lock"></i>
+                    <input type="password" id="confirm_password" name="confirm_pwd" placeholder="Re-type Password:" required>
+                    <i class="eye" onclick="togglePassword('confirm_password')" data-lucide="eye" id="eye_confirm_pwd"></i>
+                </div>
+                <p>For secure password practices, please follow the below rules:</p>
+                <div class="rules-card">
+                    <h4>Password must contain:</h4>
+                    <div class="rule-item">
+                        <span id="lengthIcon">
+                            <i class="tick" data-lucide="circle-check-big" style="display:none;"></i>
+                            <i class="cross" data-lucide="circle-x"></i>
+                        </span>
+                        <p>At least 10 characters</p>
+                    </div>
+                    <div class="rule-item">
+                        <span id="upperIcon">
+                            <i class="tick" data-lucide="circle-check-big" style="display:none;"></i>
+                            <i class="cross" data-lucide="circle-x"></i>
+                        </span>
+                        <p>One uppercase letter</p>
+                    </div>
+                    <div class="rule-item">
+                        <span id="lowerIcon">
+                            <i class="tick" data-lucide="circle-check-big" style="display:none;"></i>
+                            <i class="cross" data-lucide="circle-x"></i>
+                        </span>
+                        <p>One lowercase letter</p>
+                    </div>
+                    <div class="rule-item">
+                        <span id="numberIcon">
+                            <i class="tick" data-lucide="circle-check-big" style="display:none;"></i>
+                            <i class="cross" data-lucide="circle-x"></i>
+                        </span>
+                        <p>One number</p>
+                    </div>
+                    <div class="rule-item">
+                        <span id="specialIcon">
+                            <i class="tick" data-lucide="circle-check-big" style="display:none;"></i>
+                            <i class="cross" data-lucide="circle-x"></i>
+                        </span>
+                        <p>One special character</p>
+                    </div>
+                </div>
+                <div class="strength-box">
+                    <p>Password Strength : <span id="strengthText">None</span></p>
+                    <div class="strength-bar">
+                        <div id="strengthFill"></div>
+                    </div>
+                </div>
+                <div class="form-footer">
+                    <button>Authenticate</button>
+                    <p>Already have an account? <a href="/login">Login</a> here</p>
+                </div>
+            </form>
+        </div>
+    </div>
+    <footer>&copy; 2026 VulnIntel • Developed by Prachi Shankar Inamdar. All Rights Reserved.</footer>
+    <script src="./static/script.js"></script>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

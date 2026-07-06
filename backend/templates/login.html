@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VulnIntel - Login</title>
+    <link rel="stylesheet" href="./static/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">
+            <i class="brand-icon" data-lucide="fingerprint"></i>
+            <span>VulnIntel</span>
+        </div>
+        <div class="nav-links">
+            <a href="/">
+                <button>Home</button>
+            </a>
+            <a href="/login">
+                <button>Login</button>
+            </a>
+            <a href="/signup">
+                <button>Sign Up</button>
+            </a>
+        </div>
+    </nav>
+    <div class="login">
+        <p>VulnIntel Security Clearance Required</p>
+        <div class="login-form">
+            <div class="top-text">
+                <div id="icon"><i></i></div>
+                <div class="text">
+                    <h2 style="color: #29dfff;">VulnIntel</h2>
+                    <p>AI Threat Intelligence Platform</p>
+                </div>
+            </div>
+            <form action="/login" method="POST">
+                <label>Operator ID</label>
+                <div class="input-group">
+                    <i data-lucide="user"></i>
+                    <input type="text" name="username" placeholder="Enter Operator ID:" required>
+                </div>
+                <label>Passphrase</label> 
+                <div class="input-group">
+                    <i data-lucide="lock"></i>
+                    <input type="password" id="password" name="password" placeholder="Enter Passphrase:" required>
+                    <i class="eye" onclick="togglePassword('password')" data-lucide="eye" id="eye_password"></i>
+                </div>
+                <div class="form-footer">
+                    <button>Authenticate</button>
+                    <p>Don't have an account? <a href="/signup">Sign Up</a> today for free!</p>
+                </div>
+            </form>
+        </div>
+    </div>
+    <footer>&copy; 2026 VulnIntel • Developed by Prachi Shankar Inamdar. All Rights Reserved.</footer>
+    <script src="./static/script.js"></script>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

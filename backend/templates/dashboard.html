@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VulnIntel - Dashboard</title>
+    <link rel="stylesheet" href="./static/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+            <div class="logo">
+                <i class="brand-icon" data-lucide="bug-play"></i>
+                <span>VulnIntel</span>
+            </div>
+            <button class="toggle-btn" onclick="toggleSidebar()">
+                <i data-lucide="panel-left-close"></i>
+            </button>
+        </div>
+        <div class="sidebar-links">
+            <a href="/dashboard" class="{{ 'active-link' if request.path.startswith('/dashboard') else '' }}">
+                <i data-lucide="layout-dashboard"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="/upload" class="{{ 'active-link' if request.path.startswith('/upload') else '' }}">
+                <i data-lucide="upload"></i>
+                <span>Upload Scan</span>
+            </a>
+            <a href="/analyze" class="{{ 'active-link' if request.path.startswith('/analyze') else '' }}">
+                <i data-lucide="sparkle"></i>
+                <span>Analyze</span>
+            </a>
+            <a href="/alerts" class="{{ 'active-link' if request.path.startswith('/alerts') else '' }}">
+                <i data-lucide="alert-triangle"></i>
+                <span>Alerts</span>
+            </a>
+            <a href="/reports" class="{{ 'active-link' if request.path.startswith('/reports') else '' }}">
+                <i data-lucide="file-text"></i>
+                <span>Reports</span>
+            </a>
+            <a href="/history" class="{{ 'active-link' if request.path.startswith('/history') else '' }}">
+                <i data-lucide="history"></i>
+                <span>History</span>
+            </a>
+            <a href="/settings" class="{{ 'active-link' if request.path.startswith('/settings') else '' }}">
+                <i data-lucide="settings"></i>
+                <span>Settings</span>
+            </a>
+        </div>
+        <div class="sidebar-bottom">
+            <a href="/logout">
+                <i data-lucide="log-out"></i>
+                <span>Logout</span>
+            </a>
+        </div>
+    </div>
+    <div class="main-content">
+        <nav class="dashboard-navbar">
+            <button class="mobile-toggle" onclick="toggleSidebar()">
+                <i data-lucide="menu"></i>
+            </button>
+            <div>
+                <h2>Vulnerability &amp; Risk Management System</h2>
+                <p>Welcome, <strong>{{ session["User_Name"] }}</strong></p>
+            </div>
+
+            <!-- Scan switcher — only shows if more than one scan exists -->
+            {% if all_scans and all_scans | length > 0 %}
+            <div class="scan-switcher">
+                <div class="select-wrapper" style="min-width:300px;">
+                    <i data-lucide="layers"></i>
+                    <select id="scanSwitcher" onchange="switchScan(this.value)">
+                        {% for s in all_scans %}
+                        <option value="{{ s.Scan_ID }}"
+                            {% if current_scan_id == s.Scan_ID %}selected{% endif %}>
+                            {{ s.Tool | upper }} • {{ s.Target }} • {{ s.Scanned_At[:10] }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <i data-lucide="chevron-down" class="select-arrow"></i>
+                </div>
+            </div>
+            {% endif %}
+        </nav>
+        <section class="overview-grid">
+            <div class="overview-card">
+                <i data-lucide="shield-alert"></i>
+                <h3>Overall Risk</h3>
+                <h1>{{ risk_percent }}%</h1>
+                <span>{{ risk_level }}</span>
+            </div>
+            <div class="overview-card">
+                <i data-lucide="triangle-alert"></i>
+                <h3>Critical Vulnerabilities</h3>
+                <h1>{{ critical_count }}</h1>
+            </div>
+            <div class="overview-card">
+                <i data-lucide="bug"></i>
+                <h3>Total Findings</h3>
+                <h1>{{ total_vulnerabilities }}</h1>
+            </div>
+            <div class="overview-card">
+                <i data-lucide="file-check"></i>
+                <h3>Overall Reports Generated</h3>
+                <h1>{{ reports_generated }}</h1>
+            </div>
+        </section>
+        <section class="dashboard-row">
+            <div class="dashboard-panel">
+                <div class="panel-title">
+                    <i data-lucide="brain-circuit"></i>
+                    <span>Deterministic Risk Engine</span>
+                </div>
+            <table class="risk-table">
+                <tr>
+                    <td>CVSS Base Score</td>
+                    <td>{{ cvss }}</td>
+                </tr>
+                <tr>
+                    <td>EPSS Probability</td>
+                    <td>{{ epss }}%</td>
+                </tr>
+                <tr>
+                    <td>CISA KEV</td>
+                    <td>{{ cisa_kev }}</td>
+                </tr>
+                <tr>
+                    <td>CWE</td>
+                    <td>{{ cwe }}</td>
+                </tr>
+                <tr>
+                    <td>Exploit Available</td>
+                    <td>{{ exploit_available }}</td>
+                </tr>
+                <tr>
+                    <td>Asset Criticality</td>
+                    <td>{{ asset_criticality }}</td>
+                </tr>
+                <tr>
+                    <td>Business Impact</td>
+                    <td>{{ business_impact }}</td>
+                </tr>
+                <tr>
+                    <td>Confidence Score</td>
+                    <td>{{ confidence }}%</td>
+                </tr>
+                <tr class="final-score">
+                    <td>Final Risk Score</td>
+                    <td>{{ risk_percent }}%</td>
+                </tr>
+            </table>
+            </div>
+                <div class="dashboard-panel">
+                    <div class="panel-title">
+                        <i data-lucide="pie-chart"></i>
+                        <span>Severity Distribution</span>
+                    </div>
+                    <canvas id="severityChart"></canvas>
+            </div>
+        </section>
+        <section class="dashboard-row">
+            <div class="dashboard-panel">
+                <div class="panel-title">
+                    <i data-lucide="chart-column"></i>
+                    <span>Detection Trend</span>
+                </div>
+                <canvas id="trendChart"></canvas>
+            </div>
+            <div class="dashboard-panel">
+            <div class="panel-title">
+                <i data-lucide="brain"></i>
+                <span>AI Threat Intelligence</span>
+                {% if current_scan_id %}
+                <button class="icon-btn" style="margin-left:auto;"
+                        onclick="regenerateSummary(this.dataset.scanId)"
+                        data-scan-id="{{ current_scan_id }}"
+                        id="regenBtn" title="Regenerate AI Summary">
+                    <i data-lucide="refresh-cw"></i>
+                </button>
+                {% endif %}
+            </div>
+            <p id="aiSummaryText">
+                {% if ai_summary and ai_summary != "No scans performed yet." %}
+                    {{ ai_summary }}
+                {% else %}
+                    <span style="color:rgba(41,223,255,0.4);">
+                        No AI summary yet — click refresh to generate.
+                    </span>
+                {% endif %}
+            </p>
+        </div>
+        </section>
+        <section class="dashboard-panel">
+            <div class="panel-title">
+                <i data-lucide="table-properties"></i>
+                <span>Latest Vulnerabilities</span>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>CVE</th>
+                            <th>CVSS</th>
+                            <th>EPSS</th>
+                            <th>CWE</th>
+                            <th>Category</th>
+                            <th>Risk %</th>
+                            <th>Severity</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for vuln in vulnerabilities %}
+                        <tr>
+                            <td>{{ vuln.cve }}</td>
+                            <td>{{ vuln.cvss }}</td>
+                            <td>{{ vuln.epss }}</td>
+                            <td>{{ vuln.cwe }}</td>
+                            <td>{{ vuln.category or 'vulnerability' }}</td>
+                            <td>{{ vuln.risk }}</td>
+                            <td>{{ vuln.severity }}</td>
+                            <td>{{ vuln.status }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <section class="dashboard-row">
+            <div class="dashboard-panel">
+                <div class="panel-title">
+                    <i data-lucide="history"></i>
+                    <span>Recent Activity</span>
+                </div>
+                <ul class="activity-list">
+                    {% for log in logs %}
+                    <li>{{ log }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="dashboard-panel">
+                <div class="panel-title">
+                    <i data-lucide="badge-info"></i>
+                    <span>System Summary</span>
+                </div>
+                <p>Total Scans : {{ total_scans }}</p>
+                <p>Successful Analysis : {{ successful_analyses }}</p>
+                <p>False Positives : {{ false_positives }}</p>
+                <p>Average Risk : {{ average_risk }}%</p>
+                <p>Highest CVSS : {{ highest_cvss }}</p>
+                <p>Most Common CWE : {{ common_cwe }}</p>
+            </div>
+        </section>
+        <footer>&copy; 2026 &bull; Dev: <a style="text-decoration: none;" href="https://github.com/Psi-gh-11" target="_blank">Prachi Shankar Inamdar</a> &bull; Maint: <a style="text-decoration: none;" href="https://bel-india.in/">BEL</a> &bull; All Rights Reserved</footer>
+    </div>
+    <script>lucide.createIcons();</script>
+    <script id="dashboard-stats" type="application/json">{{ {"critical_count": critical_count, "high_count": high_count, "medium_count": medium_count, "low_count": low_count, "trend_labels": trend_labels, "trend_values": trend_values} | tojson }}</script>
+    <script>
+        const dashboardStats = JSON.parse(document.getElementById("dashboard-stats").textContent || "{}");
+        const critical_count = dashboardStats.critical_count;
+        const high_count = dashboardStats.high_count;
+        const medium_count = dashboardStats.medium_count;
+        const low_count = dashboardStats.low_count;
+        const trendLabels = dashboardStats.trend_labels;
+        const trendValues = dashboardStats.trend_values;
+    </script>
+    <script>
+        function switchScan(scanId) {
+            window.location.href = "/dashboard?scan_id=" + scanId;
+        }
+    </script>
+    <script>
+        function switchScan(scanId) {
+            window.location.href = "/dashboard?scan_id=" + scanId;
+        }
+
+        function regenerateSummary(scanId) {
+            const btn  = document.getElementById("regenBtn");
+            const text = document.getElementById("aiSummaryText");
+
+            btn.disabled = true;
+            text.innerHTML = "<span style='color:#ffb300;font-family:monospace;'>Generating... this may take 30–60 seconds depending on your model.</span>";
+
+            fetch("/dashboard/regenerate_summary", {
+                method:  "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body:    "scan_id=" + scanId,
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.summary) {
+                    text.innerHTML = data.summary;
+                } else {
+                    text.innerHTML = "<span style='color:#ff4444;font-family:monospace;'>" +
+                                    (data.error || "Failed to generate.") + "</span>";
+                }
+                btn.disabled = false;
+                lucide.createIcons();
+            })
+            .catch(() => {
+                text.innerHTML = "<span style='color:#ff4444;font-family:monospace;'>Error — is Ollama running?</span>";
+                btn.disabled = false;
+            });
+        }
+    </script>
+    <script>
+        // If redirected after upload with processing flag, poll scan status and notify when complete.
+        (function(){
+            const params = new URLSearchParams(window.location.search);
+            const scanId = params.get('scan_id');
+            const processing = params.get('processing');
+            if (processing && scanId) {
+                const banner = document.createElement('div');
+                banner.id = 'processingBanner';
+                banner.style.position = 'fixed';
+                banner.style.top = '20px';
+                banner.style.right = '20px';
+                banner.style.zIndex = '9999';
+                banner.style.background = '#111827';
+                banner.style.border = '1px solid #04ffab';
+                banner.style.color = '#04ffab';
+                banner.style.padding = '12px 16px';
+                banner.style.fontFamily = '"Press Start 2P", monospace';
+                banner.style.fontSize = '0.65rem';
+                banner.style.boxShadow = '0 6px 24px rgba(4,255,171,0.08)';
+                banner.innerHTML = `Processing scan ${scanId} — waiting for completion... <button id="refreshNow" style="margin-left:12px;padding:6px 8px;background:#04ffab;color:#0B1020;border:none;cursor:pointer;">Refresh now</button>`;
+                document.body.appendChild(banner);
+
+                const refreshNow = document.getElementById('refreshNow');
+                refreshNow.addEventListener('click', () => {
+                    const url = new URL(window.location);
+                    url.searchParams.delete('processing');
+                    window.location.replace(url.toString());
+                });
+
+                function checkStatus() {
+                    fetch(`/scan_status?scan_id=${scanId}`)
+                        .then(r => r.json())
+                        .then(data => {
+                            if (data.status && data.status !== 'Processing') {
+                                banner.innerHTML = `Scan ${scanId} is complete. Refreshing now...`;
+                                setTimeout(() => {
+                                    const url = new URL(window.location);
+                                    url.searchParams.delete('processing');
+                                    window.location.replace(url.toString());
+                                }, 1200);
+                            } else {
+                                setTimeout(checkStatus, 15000);
+                            }
+                        })
+                        .catch(() => {
+                            setTimeout(checkStatus, 30000);
+                        });
+                }
+
+                checkStatus();
+            }
+        })();
+    </script>
+    <script src="./static/script.js"></script>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

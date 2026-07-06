@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VulnIntel - Upload Scan</title>
+    <link rel="stylesheet" href="./static/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+            <div class="logo">
+                <i class="brand-icon" data-lucide="bug-play"></i>
+                <span>VulnIntel</span>
+            </div>
+            <button class="toggle-btn" onclick="toggleSidebar()">
+                <i data-lucide="panel-left-close"></i>
+            </button>
+        </div>
+        <div class="sidebar-links">
+            <a href="/dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+            <a href="/upload" class="active-link"><i data-lucide="upload"></i><span>Upload Scan</span></a>
+            <a href="/analyze"><i data-lucide="sparkle"></i><span>Analyze</span></a>
+            <a href="/reports"><i data-lucide="file-text"></i><span>Reports</span></a>
+            <a href="/history"><i data-lucide="history"></i><span>History</span></a>
+            <a href="/settings"><i data-lucide="settings"></i><span>Settings</span></a>
+        </div>
+        <div class="sidebar-bottom">
+            <a href="/logout"><i data-lucide="log-out"></i><span>Logout</span></a>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <nav class="dashboard-navbar">
+            <button class="mobile-toggle" onclick="toggleSidebar()">
+                <i data-lucide="menu"></i>
+            </button>
+            <div>
+                <h2>Upload Scan</h2>
+                <p>Ingest raw tool output to begin analysis</p>
+            </div>
+        </nav>
+
+        <!-- Upload Form -->
+        <div class="page-grid-2">
+            <div class="dashboard-panel">
+                <div class="panel-title">
+                    <i data-lucide="upload-cloud"></i>
+                    <span>New Scan Upload</span>
+                </div>
+                <form action="/upload" method="POST" enctype="multipart/form-data" id="uploadForm">
+
+                    <label class="field-label">Scanning Tool</label>
+                    <div class="tool-selector">
+                        <label class="tool-card" id="card-nmap">
+                            <input type="radio" name="tool" value="nmap" required>
+                            <i data-lucide="network"></i>
+                            <span>Nmap</span>
+                            <small>Network & Port Scanner</small>
+                        </label>
+                        <label class="tool-card" id="card-zap">
+                            <input type="radio" name="tool" value="zap">
+                            <i data-lucide="globe"></i>
+                            <span>OWASP ZAP</span>
+                            <small>Web App Scanner</small>
+                        </label>
+                        <label class="tool-card" id="card-burp">
+                            <input type="radio" name="tool" value="burp">
+                            <i data-lucide="bug"></i>
+                            <span>Burp Suite</span>
+                            <small>API & Web Proxy</small>
+                        </label>
+                        <label class="tool-card" id="card-other">
+                            <input type="radio" name="tool" value="other">
+                            <i data-lucide="shield-question"></i>
+                            <span>Other</span>
+                            <select id="otherToolSelect" class="other-tool-select" onclick="event.stopPropagation()">
+                                <option value="openvas">OpenVAS</option>
+                                <option value="nikto">Nikto</option>
+                                <option value="sqlmap">SQLMap</option>
+                            </select>
+                        </label>
+                    </div>
+
+                    <label class="field-label">Target</label>
+                    <div class="input-group">
+                        <i data-lucide="crosshair"></i>
+                        <input type="text" name="target" placeholder="192.168.1.1 or target.domain.com" required>
+                    </div>
+
+                    <label class="field-label">Asset Criticality</label>
+                    <div class="select-wrapper">
+                        <i data-lucide="shield"></i>
+                        <select name="criticality">
+                            <option value="Low">Low — Internal test / dev asset</option>
+                            <option value="Medium" selected>Medium — Internal production asset</option>
+                            <option value="High">High — Customer-facing system</option>
+                            <option value="Critical">Critical — Core infrastructure / auth</option>
+                        </select>
+                        <i data-lucide="chevron-down" class="select-arrow"></i>
+                    </div>
+
+                    <label class="field-label">Scan Output File</label>
+                    <div class="file-drop-zone" id="dropZone">
+                        <input type="file" name="scan_file" id="scanFile"
+                               accept=".xml,.json" required>
+                        <i data-lucide="file-up"></i>
+                        <p>Drop file here or click to browse</p>
+                        <small>Accepted: .xml, .json</small>
+                        <span id="fileName" class="file-name-display"></span>
+                    </div>
+
+                    <button type="submit" class="submit-btn" id="submitBtn">
+                        <i data-lucide="zap"></i>
+                        Begin Analysis
+                    </button>
+                </form>
+            </div>
+
+            <!-- Info Panel -->
+            <div class="upload-info-col">
+                <div class="dashboard-panel info-card">
+                    <div class="panel-title">
+                        <i data-lucide="info"></i>
+                        <span>How to Export</span>
+                    </div>
+                    <div class="export-guide">
+                        <div class="export-item">
+                            <span class="export-badge nmap-badge">Nmap</span>
+                            <code>nmap -sV --script vulners -oX output.xml &lt;target&gt;</code>
+                        </div>
+                        <div class="export-item">
+                            <span class="export-badge zap-badge">ZAP</span>
+                            <code>Report → Export as XML or JSON</code>
+                        </div>
+                        <div class="export-item">
+                            <span class="export-badge burp-badge">Burp</span>
+                            <code>Target → Issues → Save selected items</code>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-panel info-card">
+                    <div class="panel-title">
+                        <i data-lucide="workflow"></i>
+                        <span>What Happens Next</span>
+                    </div>
+                    <ul class="pipeline-steps">
+                        <li>
+                            <span class="step-num">01</span>
+                            <div>
+                                <strong>Parse</strong>
+                                <p>File is read and findings are extracted</p>
+                            </div>
+                        </li>
+                        <li>
+                            <span class="step-num">02</span>
+                            <div>
+                                <strong>Enrich</strong>
+                                <p>CVEs cross-referenced with NVD, EPSS, CISA KEV</p>
+                            </div>
+                        </li>
+                        <li>
+                            <span class="step-num">03</span>
+                            <div>
+                                <strong>Score</strong>
+                                <p>Risk engine calculates priority score per finding</p>
+                            </div>
+                        </li>
+                        <li>
+                            <span class="step-num">04</span>
+                            <div>
+                                <strong>Analyze</strong>
+                                <p>LLM generates impact and remediation text</p>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="dashboard-panel info-card status-card">
+                    <div class="panel-title">
+                        <i data-lucide="activity"></i>
+                        <span>Processing runs in background</span>
+                    </div>
+                    <p>After upload you are redirected to the dashboard. The pipeline runs in the background — refresh in ~30 seconds to see your results.</p>
+                </div>
+            </div>
+        </div>
+
+        <footer>&copy; 2026 VulnIntel • Developed by Prachi Shankar Inamdar. All Rights Reserved.</footer>
+    </div>
+
+    <script src="./static/script.js"></script>
+    <script>
+        lucide.createIcons();
+
+        // Tool card radio highlight
+        document.querySelectorAll(".tool-card input[type=radio]").forEach(radio => {
+            radio.addEventListener("change", () => {
+                document.querySelectorAll(".tool-card").forEach(c => c.classList.remove("selected"));
+                radio.closest(".tool-card").classList.add("selected");
+            });
+        });
+
+        // File drop zone
+        const dropZone  = document.getElementById("dropZone");
+        const fileInput = document.getElementById("scanFile");
+        const fileName  = document.getElementById("fileName");
+
+        dropZone.addEventListener("click", () => fileInput.click());
+
+        fileInput.addEventListener("change", () => {
+            if (fileInput.files[0]) {
+                fileName.textContent = "Selected: " + fileInput.files[0].name;
+                dropZone.classList.add("has-file");
+            }
+        });
+
+        dropZone.addEventListener("dragover", e => {
+            e.preventDefault();
+            dropZone.classList.add("drag-over");
+        });
+        dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+        dropZone.addEventListener("drop", e => {
+            e.preventDefault();
+            dropZone.classList.remove("drag-over");
+            const file = e.dataTransfer.files[0];
+            if (file) {
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                fileInput.files = dt.files;
+                fileName.textContent = "Selected: " + file.name;
+                dropZone.classList.add("has-file");
+            }
+        });
+
+        // Submit feedback and redirect to dashboard while the scan processes
+        document.getElementById("uploadForm").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const btn = document.getElementById("submitBtn");
+            const form = document.getElementById("uploadForm");
+            const formData = new FormData(form);
+
+            btn.textContent = "Uploading...";
+            btn.disabled = true;
+
+            try {
+                const response = await fetch("/upload", {
+                    method: "POST",
+                    body: formData,
+                });
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    const message = data.error || "Upload failed. Please try again.";
+                    alert(message);
+                    btn.textContent = "Begin Analysis";
+                    btn.disabled = false;
+                    return;
+                }
+
+                window.location.href = `/dashboard?scan_id=${data.scan_id}&processing=true`;
+            } catch (error) {
+                alert("Upload failed — please check your connection and try again.");
+                btn.textContent = "Begin Analysis";
+                btn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

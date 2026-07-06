@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VulnIntel - Alerts</title>
+    <link rel="stylesheet" href="./static/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+<div class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+        <div class="logo">
+            <i class="brand-icon" data-lucide="bug-play"></i>
+            <span>VulnIntel</span>
+        </div>
+        <button class="toggle-btn" onclick="toggleSidebar()">
+            <i data-lucide="panel-left-close"></i>
+        </button>
+    </div>
+    <div class="sidebar-links">
+        <a href="/dashboard" class="{{ 'active-link' if request.path.startswith('/dashboard') else '' }}"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+        <a href="/upload" class="{{ 'active-link' if request.path.startswith('/upload') else '' }}"><i data-lucide="upload"></i><span>Upload Scan</span></a>
+        <a href="/analyze" class="{{ 'active-link' if request.path.startswith('/analyze') else '' }}"><i data-lucide="sparkle"></i><span>Analyze</span></a>
+        <a href="/alerts" class="{{ 'active-link' if request.path.startswith('/alerts') else '' }}"><i data-lucide="alert-triangle"></i><span>Alerts</span></a>
+        <a href="/reports" class="{{ 'active-link' if request.path.startswith('/reports') else '' }}"><i data-lucide="file-text"></i><span>Reports</span></a>
+        <a href="/history" class="{{ 'active-link' if request.path.startswith('/history') else '' }}"><i data-lucide="history"></i><span>History</span></a>
+        <a href="/settings" class="{{ 'active-link' if request.path.startswith('/settings') else '' }}"><i data-lucide="settings"></i><span>Settings</span></a>
+    </div>
+    <div class="sidebar-bottom">
+        <a href="/logout"><i data-lucide="log-out"></i><span>Logout</span></a>
+    </div>
+</div>
+<div class="main-content">
+    <nav class="dashboard-navbar">
+        <button class="mobile-toggle" onclick="toggleSidebar()"><i data-lucide="menu"></i></button>
+        <div><h2>Alerts</h2><p>Priority findings requiring immediate action</p></div>
+        {% if scans %}
+        <div class="scan-switcher">
+            <div class="select-wrapper" style="min-width:280px;">
+                <i data-lucide="layers"></i>
+                <select onchange="window.location.href='/alerts?scan_id='+this.value">
+                    {% for s in scans %}
+                    <option value="{{ s.Scan_ID }}" {% if current_scan_id == s.Scan_ID %}selected{% endif %}>
+                        {{ s.Tool | upper }} • {{ s.Target }} • {{ s.Scanned_At[:10] }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <i data-lucide="chevron-down" class="select-arrow"></i>
+            </div>
+        </div>
+        {% endif %}
+    </nav>
+
+    {% if not alerts and not selected_scan %}
+    <div class="empty-state">
+        <i data-lucide="shield-check"></i>
+        <h3>No Active Alerts</h3>
+        <p>Upload a scan to see prioritised findings here.</p>
+        <a href="/upload"><button>Upload Scan</button></a>
+    </div>
+
+    {% else %}
+
+    <!-- Alert banner -->
+    {% if alerts %}
+    <div class="alert-banner" style="margin-bottom:25px;">
+        <i data-lucide="triangle-alert"></i>
+        <span>{{ alerts | length }} unresolved finding(s) for
+            {{ selected_scan.Target if selected_scan else "" }} —
+            sorted by risk score descending</span>
+    </div>
+    {% endif %}
+
+    <!-- Priority stats row -->
+    {% if alerts %}
+    <div class="overview-grid" style="margin-bottom:25px;">
+        <div class="overview-card">
+            <i data-lucide="flame"></i>
+            <h3>KEV Confirmed</h3>
+            <h1 style="color:#ff4444;">{{ alerts | selectattr("KEV_Flag") | list | length }}</h1>
+            <span>Actively exploited in wild</span>
+        </div>
+        <div class="overview-card">
+            <i data-lucide="triangle-alert"></i>
+            <h3>Critical Risk</h3>
+            <h1 style="color:#ff4444;">{{ alerts | selectattr("Severity", "equalto", "Critical") | list | length }}</h1>
+            <span>Risk score ≥ 80%</span>
+        </div>
+        <div class="overview-card">
+            <i data-lucide="shield-alert"></i>
+            <h3>High Risk</h3>
+            <h1 style="color:#ff8c00;">{{ alerts | selectattr("Severity", "equalto", "High") | list | length }}</h1>
+            <span>Needs prompt attention</span>
+        </div>
+        <div class="overview-card">
+            <i data-lucide="activity"></i>
+            <h3>Avg Risk Score</h3>
+            <h1>{{ "%.1f" | format((alerts | sum(attribute="Risk_Score")) / (alerts | length)) }}%</h1>
+            <span>Across unresolved findings</span>
+        </div>
+    </div>
+
+    <!-- Priority list -->
+    <div class="dashboard-panel" style="margin-bottom:25px;">
+        <div class="panel-title">
+            <i data-lucide="list-ordered"></i>
+            <span>Priority Remediation List</span>
+            <span style="margin-left:auto;color:rgba(41,223,255,0.4);font-size:0.5rem;">
+                Sorted: KEV → Risk Score → CVSS
+            </span>
+        </div>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>CVE</th>
+                        <th>Severity</th>
+                        <th>CVSS</th>
+                        <th>EPSS %</th>
+                        <th>KEV</th>
+                        <th>Risk %</th>
+                        <th>Host</th>
+                        <th>CWE</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in alerts %}
+                    <tr class="{% if a.KEV_Flag %}kev-row{% endif %}">
+                        <td style="color:#04ffab;font-weight:bold;">{{ loop.index }}</td>
+                        <td>{{ a.CVE or "N/A" }}</td>
+                        <td><span class="severity-badge sev-{{ a.Severity | lower }}">{{ a.Severity }}</span></td>
+                        <td>{{ a.CVSS }}</td>
+                        <td>{{ "%.1f" | format((a.EPSS_Score or 0) * 100) }}%</td>
+                        <td>
+                            {% if a.KEV_Flag %}
+                            <span class="kev-badge"><i data-lucide="flame"></i> YES</span>
+                            {% else %}<span style="color:rgba(41,223,255,0.4);">No</span>{% endif %}
+                        </td>
+                        <td>
+                            <span class="risk-pill {{ a.risk_class }}">
+                                {{ a.Risk_Score }}%
+                            </span>
+                        </td>
+                        <td>{{ a.Host }}</td>
+                        <td>{{ a.CWE or "N/A" }}</td>
+                        <td>
+                            <button class="icon-btn" data-alert-index="{{ loop.index0 }}" onclick="openAlertDetail(this.dataset.alertIndex)">
+                                <i data-lucide="eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Detail cards for top 3 -->
+    <div class="dashboard-panel" style="margin-bottom:25px;">
+        <div class="panel-title">
+            <i data-lucide="shield-x"></i>
+            <span>Top 3 Critical Actions</span>
+        </div>
+        <div class="alerts-grid">
+            {% for a in alerts[:3] %}
+            <div class="alert-card {% if a.KEV_Flag %}kev-alert{% endif %}">
+                <div class="alert-card-header">
+                    <div class="alert-card-top">
+                        <span class="severity-badge sev-{{ a.Severity | lower }}">{{ a.Severity }}</span>
+                        {% if a.KEV_Flag %}<span class="kev-badge"><i data-lucide="flame"></i> CISA KEV</span>{% endif %}
+                        <span style="margin-left:auto;color:#04ffab;font-size:0.6rem;">Priority #{{ loop.index }}</span>
+                    </div>
+                    <h3>{{ a.CVE or "No CVE" }}</h3>
+                    <p class="alert-host">{{ a.Host }}{% if a.Port %}:{{ a.Port }}{% endif %}</p>
+                </div>
+                <div class="alert-card-scores">
+                    <div class="score-chip"><span>CVSS</span><strong>{{ a.CVSS }}</strong></div>
+                    <div class="score-chip"><span>EPSS</span><strong>{{ "%.1f" | format((a.EPSS_Score or 0)*100) }}%</strong></div>
+                    <div class="score-chip"><span>CWE</span><strong>{{ a.CWE or "N/A" }}</strong></div>
+                    <div class="score-chip risk-chip"><span>Risk</span><strong>{{ a.Risk_Score }}%</strong></div>
+                </div>
+                {% if a.LLM_Remediation %}
+                <div style="margin-top:10px;">
+                    <p style="color:#04ffab;font-size:0.55rem;margin-bottom:8px;">REMEDIATION:</p>
+                    <p class="alert-desc">{{ a.LLM_Remediation[:250] }}{% if a.LLM_Remediation|length > 250 %}...{% endif %}</p>
+                </div>
+                {% endif %}
+                <div class="alert-card-footer">
+                    <a href="/analyze?scan_id={{ selected_scan.Scan_ID if selected_scan else '' }}">
+                        <button class="icon-btn"><i data-lucide="sparkle"></i> Full Analysis</button>
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- AI Chat for alerts -->
+    <div class="dashboard-panel" style="margin-bottom:30px;">
+        <div class="panel-title">
+            <i data-lucide="bot"></i>
+            <span>AI Threat Analyst</span>
+            <span style="color:rgba(41,223,255,0.4);font-size:0.5rem;margin-left:auto;">
+                Ask about priorities, remediation, threat context
+            </span>
+        </div>
+        {% if not alerts %}
+        <div class="empty-state-inline">
+            <p>No findings to discuss. Select a scan with findings first.</p>
+        </div>
+        {% else %}
+        <div class="chat-window" id="alertChatWindow">
+            <div class="chat-msg ai-msg">
+                <span class="chat-role">AI</span>
+                <p>I have context on all {{ alerts | length }} unresolved findings for {{ selected_scan.Target if selected_scan else "this scan" }}.
+                Ask me what to fix first, how to remediate a specific CVE, what KEV means for your risk posture, or anything else about these findings.</p>
+            </div>
+        </div>
+        <div class="chat-input-row">
+            <input type="text" id="alertChatInput"
+                   placeholder="e.g. What should I fix first and why? What does the KEV flag mean for my organisation?"
+                   onkeydown="if(event.key==='Enter') sendAlertChat()">
+            <button class="icon-btn" id="alertSendBtn" onclick="sendAlertChat()">
+                <i data-lucide="send"></i>
+            </button>
+        </div>
+        <div class="quick-prompts">
+            <span>Quick:</span>
+            <button class="quick-btn" onclick="fillAlertPrompt('Give me a numbered priority list of what to fix first with reasoning')">Priority list</button>
+            <button class="quick-btn" onclick="fillAlertPrompt('Explain what CISA KEV means and why those findings are most urgent')">KEV explained</button>
+            <button class="quick-btn" onclick="fillAlertPrompt('Write a step-by-step remediation plan for the top 3 findings')">Remediation plan</button>
+            <button class="quick-btn" onclick="fillAlertPrompt('What is the business impact if these findings are not addressed in 30 days?')">Business impact</button>
+            <button class="quick-btn" onclick="fillAlertPrompt('Which findings can be quickly patched vs which require architectural changes?')">Quick wins</button>
+        </div>
+        {% endif %}
+    </div>
+
+    {% endif %}
+
+    <footer>&copy; 2026 &bull; Dev: <a style="text-decoration: none;" href="https://github.com/Psi-gh-11" target="_blank">Prachi Shankar Inamdar</a> &bull; Maint: <a style="text-decoration: none;" href="https://bel-india.in/">BEL</a> &bull; All Rights Reserved</footer>
+</div>
+
+<!-- Alert Detail Drawer -->
+<div class="detail-overlay" id="alertOverlay" onclick="closeAlertDetail()"></div>
+<div class="detail-drawer" id="alertDrawer">
+    <div class="drawer-header">
+        <span id="drawerAlertTitle">Finding Detail</span>
+        <button class="icon-btn" onclick="closeAlertDetail()"><i data-lucide="x"></i></button>
+    </div>
+    <div class="drawer-body" id="drawerAlertBody"></div>
+</div>
+
+<script id="alerts-data" type="application/json">{{ alerts | tojson | safe if alerts else "[]" }}</script>
+<script id="scan-id-data" type="application/json">{{ current_scan_id | tojson if current_scan_id is not none else 'null' }}</script>
+<script>
+const alertsData = JSON.parse(document.getElementById("alerts-data").textContent || "[]");
+const scanId     = JSON.parse(document.getElementById("scan-id-data").textContent || "null");
+
+function openAlertDetail(idx) {
+    const a = alertsData[idx];
+    if (!a) return;
+    const riskColor = a.Risk_Score >= 80 ? "#ff4444" : a.Risk_Score >= 60 ? "#ff8c00" : a.Risk_Score >= 40 ? "#ffb300" : "#04ffab";
+    document.getElementById("drawerAlertTitle").textContent = a.CVE || "Finding Detail";
+    document.getElementById("drawerAlertBody").innerHTML = `
+        <div class="drawer-score-row">
+            <div class="drawer-score-box"><span>CVSS</span><strong>${a.CVSS}</strong></div>
+            <div class="drawer-score-box"><span>EPSS</span><strong>${((a.EPSS_Score||0)*100).toFixed(1)}%</strong></div>
+            <div class="drawer-score-box"><span>KEV</span><strong style="color:${a.KEV_Flag?'#ff4444':'#04ffab'}">${a.KEV_Flag?"YES":"NO"}</strong></div>
+            <div class="drawer-score-box"><span>Risk</span><strong style="color:${riskColor}">${a.Risk_Score}%</strong></div>
+        </div>
+        <h4>Details</h4>
+        <p><strong style="color:#04ffab">Severity:</strong> ${a.Severity}</p>
+        <p><strong style="color:#04ffab">CWE:</strong> ${a.CWE||"N/A"}</p>
+        <p><strong style="color:#04ffab">Host:</strong> ${a.Host}${a.Port?":"+a.Port:""}</p>
+        <p><strong style="color:#04ffab">Status:</strong> ${a.Status}</p>
+        ${a.LLM_Summary ? `<h4>AI Impact Analysis</h4><p>${a.LLM_Summary}</p>` : ""}
+        ${a.LLM_Remediation ? `<h4>Remediation Steps</h4><p>${a.LLM_Remediation}</p>` : ""}
+    `;
+    document.getElementById("alertOverlay").classList.add("open");
+    document.getElementById("alertDrawer").classList.add("open");
+    lucide.createIcons();
+}
+function closeAlertDetail() {
+    document.getElementById("alertOverlay").classList.remove("open");
+    document.getElementById("alertDrawer").classList.remove("open");
+}
+
+// Alert AI Chat
+function fillAlertPrompt(t) { document.getElementById("alertChatInput").value = t; }
+
+async function sendAlertChat() {
+    const msg = document.getElementById("alertChatInput").value.trim();
+    if (!msg || !scanId) return;
+    const win = document.getElementById("alertChatWindow");
+    const btn = document.getElementById("alertSendBtn");
+
+    appendAlertMsg("You", msg);
+    document.getElementById("alertChatInput").value = "";
+    btn.disabled = true;
+
+    const typing = document.createElement("div");
+    typing.className = "chat-msg ai-msg";
+    typing.id = "alertTyping";
+    typing.innerHTML = `<span class="chat-role">AI</span><p>Analysing findings<span class="dots">...</span></p>`;
+    win.appendChild(typing);
+    win.scrollTop = win.scrollHeight;
+
+    try {
+        const res = await fetch("/alerts/chat", {
+            method:  "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body:    `scan_id=${scanId}&message=${encodeURIComponent(msg)}`,
+        });
+        const data = await res.json();
+        document.getElementById("alertTyping")?.remove();
+        appendAlertMsg("AI", (data.reply || "No response.").replace(/\n/g, "<br>"));
+    } catch {
+        document.getElementById("alertTyping")?.remove();
+        appendAlertMsg("AI", "Error — is Ollama running?");
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function appendAlertMsg(role, text) {
+    const win = document.getElementById("alertChatWindow");
+    const div = document.createElement("div");
+    div.className = `chat-msg ${role === "AI" ? "ai-msg" : "user-msg"}`;
+    div.innerHTML = `<span class="chat-role">${role}</span><p>${text}</p>`;
+    win.appendChild(div);
+    win.scrollTop = win.scrollHeight;
+}
+</script>
+<script src="./static/script.js"></script>
+<script>lucide.createIcons();</script>
+</body>
+</html>
