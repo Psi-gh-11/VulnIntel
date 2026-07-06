@@ -1,6 +1,7 @@
 Contains Screenshots of all pages and outputs are contained here for the VulnIntel Project in the following format:
 ```
-│screenshorts/
+screenshorts/
+│
 ├──Home Page (index.html)
 ├──About Page (about.html)
 ├──Sign Up Page (signup.html)
