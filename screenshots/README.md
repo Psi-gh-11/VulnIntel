@@ -1,4 +1,4 @@
-Contains Screenshots of all pages and outputs are contained here for the VulnIntel Project in the following format:
+Contains Screenshots of all pages and outputs for the VulnIntel Project in the following format:
 ```
 screenshorts/
 │
