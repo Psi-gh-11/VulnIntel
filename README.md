@@ -226,17 +226,17 @@ Entry point of the application with navigation to login and signup.
 ## About Page
 About VulnIntel - Information Page.
 
-![About](screenshots/About 1.png)
-![About](screenshots/About 2.png)
-![About](screenshots/About 3.png)
+![About](screenshots/About1.png)
+![About](screenshots/About2.png)
+![About](screenshots/About3.png)
 
 ---
 
 ## Signup Page
 User registration interface.
 
-![Signup](screenshots/Sign Up 1.png)
-![Signup](screenshots/Sign Up 2.png)
+![Signup](screenshots/SignUp1.png)
+![Signup](screenshots/SignUp2.png)
 
 ---
 
@@ -254,41 +254,43 @@ Displays:
 - Risk metrics  
 - Recent scans  
 
-![Dashboard](screenshots/Dashboard 1.png)
-![Dashboard](screenshots/Dashboard 2.png)
-![Dashboard](screenshots/Dashboard 3.png)
-![Dashboard](screenshots/Dashboard 4.png)
-![Dashboard](screenshots/Dashboard 5.png)
-![Dashboard](screenshots/Dashboard 6.png)
+![Dashboard](screenshots/Dashboard1.png)
+![Dashboard](screenshots/Dashboard2.png)
+![Dashboard](screenshots/Dashboard3.png)
+![Dashboard](screenshots/Dashboard4.png)
+![Dashboard](screenshots/Dashboard5.png)
+![Dashboard](screenshots/Dashboard6.png)
 
 ---
 
 ## Upload Page
 Upload scan reports from supported tools for processing.
 
-![Upload](screenshots/Upload 1.png)
-![Upload](screenshots/Upload 2.png)
+![Upload](screenshots/Upload1.png)
+![Upload](screenshots/Upload2.png)
 
 ---
 
 ## AI Analysis Page
 Local LLaMA-powered vulnerability interpretation and remediation guidance.
 
-![Analyze](screenshots/Analyze 1.png)
-![Analyze](screenshots/Analyze 2.png)
-![Analyze](screenshots/Analyze 3.png)
-![Analyze](screenshots/Analyze 4.png)
-![Analyze](screenshots/Analyze 5.png)
-![Analyze](screenshots/Analyze 6.png)
+![Analyze](screenshots/Analyze1.png)
+![Analyze](screenshots/Analyze2.png)
+![Analyze](screenshots/Analyze3.png)
+![Analyze](screenshots/Analyze4.png)
+![Analyze](screenshots/Analyze5.png)
+![Analyze](screenshots/Analyze6.png)
 
 ---
 
 ## Alerts Page
 Displays critical/high-risk vulnerability alerts.
 
-![Alerts](screenshots/Alerts 1.png)
-![Alerts](screenshots/Alerts 2.png)
-![Alerts](screenshots/Alerts 3.png)
+![Alerts](screenshots/Alerts1.png)
+![Alerts](screenshots/Alerts2.png)
+![Alerts](screenshots/Alerts3.png)
+![Alerts](screenshots/Alerts4.png)
+![Alerts](screenshots/Alerts5.png)
 
 ---
 
@@ -296,22 +298,22 @@ Displays critical/high-risk vulnerability alerts.
 ## Reports Page
 Generated professional security reports with structured findings.
 
-![Reports](screenshots/Reports 1.png)
-![Reports](screenshots/Reports 2.png)
-![Reports](screenshots/Reports 3.png)
-![Reports](screenshots/Reports 4.png)
-![Reports](screenshots/Reports 5.png)
-![Reports](screenshots/Reports 6.png)
-![Reports](screenshots/Reports 7.png)
+![Reports](screenshots/Reports1.png)
+![Reports](screenshots/Reports2.png)
+![Reports](screenshots/Reports3.png)
+![Reports](screenshots/Reports4.png)
+![Reports](screenshots/Reports5.png)
+![Reports](screenshots/Reports6.png)
+![Reports](screenshots/Reports7.png)
 
 ---
 
 ## History Page
 Tracks all previously uploaded scans and reports.
 
-![History](screenshots/History 1.png)
-![History](screenshots/History 2.png)
-![History](screenshots/History 3.png)
+![History](screenshots/History1.png)
+![History](screenshots/History2.png)
+![History](screenshots/History3.png)
 
 ---
 
@@ -322,9 +324,9 @@ User configuration:
 - Notification preferences  
 - Account deletion (secured with verification)  
 
-![Settings](screenshots/Settings 1.png)
-![Settings](screenshots/Settings 2.png)
-![Settings](screenshots/Settings 3.png)
+![Settings](screenshots/Settings1.png)
+![Settings](screenshots/Settings2.png)
+![Settings](screenshots/Settings3.png)
 
 ---
 
