@@ -8,7 +8,7 @@ from database import (init_db, add_user, get_user, get_email,
     add_enrichment, get_enrichment, get_enrichments_by_scan,
     update_enrichment_llm, mark_stuck_scans_failed,
     create_report, get_reports_by_user, count_reports_by_user,
-    log_activity, get_recent_logs,
+    log_activity, get_recent_logs, get_vuln_note, save_vuln_note,
     get_dashboard_stats, get_trend_data, get_conn)
 from email_service import (generate_otp, send_email, otp_email, password_changed_email, 
     monthly_report_email)
@@ -25,6 +25,8 @@ import os, threading, json
 from graph_engine import build_attack_graph, find_choke_point, graph_to_json
 
 app = Flask(__name__)
+import json as _json
+app.jinja_env.filters['from_json'] = lambda s: _json.loads(s) if s else {}
 app.secret_key = os.getenv("SECRET_KEY", "dev-secret-change-this")
 UPLOAD_FOLDER = "uploads"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -621,6 +623,10 @@ def generate_report():
     enrichment_map = {e["Vuln_ID"]: e for e in enriched}
     stats        = get_dashboard_stats(uid)
 
+    from graph_engine import build_attack_graph, find_choke_point
+    asset_map = {v["Host"]: scan["Criticality"] for v in vulns}
+    graph_choke = find_choke_point(build_attack_graph(vulns, asset_map)) if vulns else None
+
     report_data = {
         "scan":            dict(scan),
         "vulns":           vulns,
@@ -629,6 +635,7 @@ def generate_report():
         "stats":           stats,
         "analyst":         session["User_Name"],
         "generated_at":    datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"),
+        "choke_point":     graph_choke,
     }
 
     try:
@@ -1071,6 +1078,14 @@ def save_settings():
     log_activity(uid, "Settings Saved")
     return jsonify({"success": True})
  
+@app.route("/settings/refresh_kev", methods=["POST"])
+@login_required
+def refresh_kev():
+    from enrichment import load_kev, KEV_CACHE
+    if os.path.exists(KEV_CACHE):
+        os.remove(KEV_CACHE)
+    kev_set = load_kev()
+    return jsonify({"success": True, "count": len(kev_set)})
  
 # ── MONTHLY REPORT ─────────────────────────────────────────────────────────────
  
@@ -1291,6 +1306,20 @@ def copilot_chat():
     resp = req.post(os.getenv("OLLAMA_URL","http://localhost:11434/api/generate"),
                      json={"model": os.getenv("OLLAMA_MODEL","mistral"), "prompt": prompt, "stream": False}, timeout=60)
     return jsonify({"reply": resp.json().get("response","No response.") if resp.status_code==200 else "Ollama unavailable."})
+
+@app.route("/analyze/get_note")
+@login_required
+def get_note():
+    vuln_id = request.args.get("vuln_id")
+    return jsonify({"note": get_vuln_note(vuln_id)})
+
+@app.route("/analyze/save_note", methods=["POST"])
+@login_required
+def save_note():
+    vuln_id = request.form.get("vuln_id")
+    note = request.form.get("note", "")
+    save_vuln_note(vuln_id, session["User_ID"], note)
+    return jsonify({"success": True})
 
 # ── ENTRY POINT ────────────────────────────────────────────────────────────────
 

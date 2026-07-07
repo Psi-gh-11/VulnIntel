@@ -510,7 +510,17 @@
                         <strong style="color:#ff8c00">{{ v.Risk_Score }}%</strong>
                     </div>
                 </div>
-
+                {% if v.Risk_Breakdown %}
+                <div class="finding-scores" style="margin-top:10px;">
+                    <h5 style="color:#04ffab;font-size:0.55rem;margin-bottom:5px;">Risk Breakdown</h5>
+                    {% for key, val in (v.Risk_Breakdown | from_json).items() %}
+                    <div class="score-row">
+                        <span>{{ key.replace('_',' ') }}</span>
+                        <strong>+{{ val }}</strong>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
                 <!-- Right: text -->
                 <div class="finding-text">
                     {% if e and e.KEV_Flag %}
@@ -552,7 +562,21 @@
         </div>
         {% endfor %}
     </div>
-
+    <!-- 3.5 Attack Path Summary -->
+    {% if choke_point %}
+    <div class="section">
+        <div class="section-heading">
+            <div class="section-num">3.5</div>
+            Attack Path Analysis
+        </div>
+        <div class="kev-notice" style="border-color:#ff8c00;color:#ff8c00;">
+            ⚠ Highest-leverage remediation point: patching <strong>{{ choke_point }}</strong> breaks the most inferred attacker lateral-movement paths in this scan.
+        </div>
+        <p style="color:#29dfff;font-family:monospace;font-size:0.7rem;">
+            This is a heuristic model based on CVE category and network adjacency — not a verified exploit chain. Use it to prioritize, not as proof of exploitability.
+        </p>
+    </div>
+    {% endif %}
     <!-- 4. Appendix -->
     <div class="section">
         <div class="section-heading">

@@ -138,6 +138,14 @@ def init_db():
         Resolved_At TEXT
     )""")
 
+    c.execute("""CREATE TABLE IF NOT EXISTS VulnNotes (
+        Note_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        Vuln_ID INTEGER NOT NULL UNIQUE,
+        User_ID INTEGER NOT NULL,
+        Note_Text TEXT,
+        Updated_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )""")
+
     _ensure_column(conn, "Vulnerabilities", "Category", "TEXT DEFAULT 'vulnerability'")
     _ensure_column(conn, "Vulnerabilities", "Confidence", "REAL DEFAULT 0.5")
     _ensure_column(conn, "Vulnerabilities", "Exposure", "REAL DEFAULT 0.5")
@@ -969,4 +977,17 @@ def get_cve_cache(cve):
 def set_cve_cache(cve, nvd_desc, nvd_refs, epss):
     conn = get_conn()
     conn.execute("INSERT OR REPLACE INTO CVECache (CVE, NVD_Desc, NVD_Refs, EPSS) VALUES (?,?,?,?)", (cve, nvd_desc, nvd_refs, epss))
+    conn.commit(); conn.close()
+
+def get_vuln_note(vuln_id):
+    conn = get_conn()
+    row = conn.execute("SELECT Note_Text FROM VulnNotes WHERE Vuln_ID=?", (vuln_id,)).fetchone()
+    conn.close()
+    return row["Note_Text"] if row else ""
+
+def save_vuln_note(vuln_id, user_id, note_text):
+    conn = get_conn()
+    conn.execute("""INSERT INTO VulnNotes (Vuln_ID, User_ID, Note_Text) VALUES (?,?,?)
+        ON CONFLICT(Vuln_ID) DO UPDATE SET Note_Text=excluded.Note_Text, Updated_At=CURRENT_TIMESTAMP""",
+        (vuln_id, user_id, note_text))
     conn.commit(); conn.close()

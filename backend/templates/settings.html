@@ -133,6 +133,14 @@
                 <i data-lucide="zap"></i> Test Connection
             </button>
             <div id="ollamaStatus" class="settings-status" style="display:none;"></div>
+            <button class="submit-btn" onclick="refreshKev()"><i data-lucide="refresh"></i> Refresh CISA KEV Cache</button>
+            <script>
+            function refreshKev() {
+                fetch("/settings/refresh_kev", { method: "POST" })
+                    .then(r => r.json())
+                    .then(d => alert(d.success ? `KEV cache refreshed — ${d.count} entries loaded.` : "Refresh failed."));
+            }
+            </script>
         </div>
 
         <!-- Monthly Report -->
