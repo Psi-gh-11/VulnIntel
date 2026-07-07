@@ -19,6 +19,9 @@ import re
 import sys
 from pathlib import Path
 from datetime import datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
+import time
+import json
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
@@ -31,10 +34,12 @@ except ImportError:
 
 from database import (
     add_vulnerability, upsert_vuln_history, update_vuln_risk,
-    update_vuln_risk_breakdown, add_enrichment, update_scan_status, update_scan_counts,
+    update_vuln_risk_breakdown, add_enrichment, update_scan_status,
+    update_scan_counts, update_scan_stage, get_cve_cache, set_cve_cache,
     log_activity
 )
-import json
+import json, time
+from concurrent.futures import ThreadPoolExecutor
 
 # ── CONFIG ─────────────────────────────────────────────────────────────────────
 
@@ -136,10 +141,11 @@ def run_enrichment_pipeline(scan_id, user_id, tool, file_path, criticality):
     """Called in a background thread from main.py after upload."""
     print(f"[Pipeline] Starting — scan_id={scan_id} tool={tool}")
     update_scan_status(scan_id, "Processing")
+    update_scan_stage(scan_id, "Parsing scan")
+    pipeline_start = time.time()
 
     try:
-        # Step 1 — Parse and filter the dataset used for reporting and scoring
-        raw_findings = normalize(tool, file_path)
+        # Step 1 — Parse and filter dataset used for reporting and scoring
         try:
             findings = deduplicate_findings(normalize(tool, file_path))
         except Exception as e:
@@ -174,62 +180,76 @@ def run_enrichment_pipeline(scan_id, user_id, tool, file_path, criticality):
             upsert_vuln_history(user_id, f["host"], f["port"], f["cve"], f["description"])
             vuln_ids.append((vid, f))
 
+        update_scan_stage(scan_id, "Parsing complete")
+        t0 = time.time()
+
         # Step 3 — Fetch KEV once for entire pipeline run
         kev_set = load_kev()
+        update_scan_stage(scan_id, "Enriching CVEs")
 
-        # Step 4 — Enrich each finding
-        for vuln_id, finding in vuln_ids:
-            try:
-                cve = finding["cve"]
-
-                nvd_desc = ""
-                nvd_refs = ""
-                epss_score = 0.0
-                kev_flag = False
-
-                if cve:
+        def enrich_one(item):
+            vuln_id, finding = item
+            cve = finding["cve"]
+            nvd_desc = nvd_refs = ""
+            epss_score = 0.0
+            kev_flag = False
+            if cve:
+                cached = get_cve_cache(cve)
+                if cached:
+                    nvd_desc, nvd_refs, epss_score = cached["NVD_Desc"] or "", cached["NVD_Refs"] or "", cached["EPSS"] or 0.0
+                else:
                     nvd_desc, nvd_refs = fetch_nvd(cve)
                     epss_score = fetch_epss(cve)
-                    kev_flag = cve in kev_set
+                    set_cve_cache(cve, nvd_desc, nvd_refs, epss_score)
+                kev_flag = cve in kev_set
 
-                # Step 5 — Risk score
-                risk_score, risk_breakdown = calculate_risk(
-                    cvss=finding["cvss"],
-                    epss=epss_score,
-                    kev_flag=kev_flag,
-                    criticality=criticality,
-                    confidence=finding.get("confidence", 0.5),
-                    exposure=finding.get("exposure", 0.5),
-                    asset_criticality=normalize_asset_criticality(criticality),
-                    business_impact=estimate_business_impact(finding),
-                )
+            risk_score, risk_breakdown = calculate_risk(
+                cvss=finding["cvss"], epss=epss_score, kev_flag=kev_flag, criticality=criticality,
+                confidence=finding.get("confidence", 0.5), exposure=finding.get("exposure", 0.5),
+                asset_criticality=normalize_asset_criticality(criticality),
+                business_impact=estimate_business_impact(finding),
+            )
+            update_vuln_risk(vuln_id, risk_score, epss_score)
+            update_vuln_risk_breakdown(vuln_id, json.dumps(risk_breakdown))
+            ctx = cvss_severity_ctx(finding, nvd_desc)
 
-                update_vuln_risk(vuln_id, risk_score, epss_score)
-                update_vuln_risk_breakdown(vuln_id, json.dumps(risk_breakdown))
+            ctx["epss"] = epss_score
+            ctx["kev"] = kev_flag
 
-                # Step 6 — LLM analysis
-                llm_summary, llm_remediation = call_ollama(
-                    cve=cve,
-                    cvss=finding["cvss"],
-                    cwe=finding["cwe"],
-                    severity=finding["severity"],
-                    description=nvd_desc or finding["description"],
-                )
+            return vuln_id, cve, ctx
 
-                # Step 7 — Write enrichment
-                add_enrichment(
-                    vuln_id=vuln_id,
-                    nvd_desc=nvd_desc,
-                    nvd_refs=nvd_refs,
-                    epss_score=epss_score,
-                    kev_flag=int(kev_flag),
-                    llm_summary=llm_summary,
-                    llm_remediation=llm_remediation,
-                )
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            enriched_results = list(pool.map(enrich_one, vuln_ids))
 
-            except Exception as e:
-                print(f"[Pipeline] Error enriching vulnerability {vuln_id}: {e}")
-                raise
+        print(f"[Pipeline] Risk+CVE stage took {time.time()-t0:.1f}s")
+        update_scan_stage(scan_id, "Running AI analysis")
+        t1 = time.time()
+
+        def llm_one(item):
+            vuln_id, cve, ctx = item
+            summary, remediation = call_ollama(
+                cve=cve, 
+                cvss=ctx["cvss"], 
+                cwe=ctx["cwe"], 
+                severity=ctx["severity"], 
+                description=ctx["desc"]
+            )
+            add_enrichment(vuln_id=vuln_id, 
+            nvd_desc=ctx["desc"], 
+            nvd_refs="", 
+            epss_score=ctx.get("epss",0.0), 
+            kev_flag=int(ctx.get("kev",False)), 
+            llm_summary=summary, 
+            llm_remediation=remediation
+            )
+            return vuln_id
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(llm_one, enriched_results))
+
+        print(f"[Pipeline] AI stage took {time.time()-t1:.1f}s")
+
+        update_scan_stage(scan_id, "Finalizing")
 
         # Step 8 — Update scan counts from the same corrected dataset
         severity_counts = count_severities(findings)
@@ -243,9 +263,9 @@ def run_enrichment_pipeline(scan_id, user_id, tool, file_path, criticality):
         )
 
         update_scan_status(scan_id, "Complete")
-        log_activity(user_id, "Scan Complete",
-                     f"Scan {scan_id} — {len(findings)} findings")
-        print(f"[Pipeline] Done — scan_id={scan_id}")
+        update_scan_stage(scan_id, "Complete")
+        log_activity(user_id, "Scan Complete", f"Scan {scan_id} — {len(findings)} findings")
+        print(f"[Pipeline] Done — scan_id={scan_id} total={time.time()-pipeline_start:.1f}s")
 
     except Exception as e:
         print(f"[Pipeline] ERROR scan_id={scan_id}: {e}")
@@ -557,3 +577,6 @@ def count_severities(findings):
         if s in counts:
             counts[s] += 1
     return counts
+
+def cvss_severity_ctx(finding, desc):
+    return {"cvss": finding["cvss"], "cwe": finding["cwe"], "severity": finding["severity"], "desc": desc or finding["description"]}

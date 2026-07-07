@@ -240,32 +240,22 @@
         document.getElementById("uploadForm").addEventListener("submit", async (event) => {
             event.preventDefault();
             const btn = document.getElementById("submitBtn");
-            const form = document.getElementById("uploadForm");
-            const formData = new FormData(form);
-
+            const formData = new FormData(document.getElementById("uploadForm"));
             btn.textContent = "Uploading...";
             btn.disabled = true;
 
             try {
-                const response = await fetch("/upload", {
-                    method: "POST",
-                    body: formData,
-                });
+                const response = await fetch("/upload", { method: "POST", body: formData });
                 const data = await response.json();
-
-                if (!response.ok || !data.success) {
-                    const message = data.error || "Upload failed. Please try again.";
-                    alert(message);
+                if (!response.ok || data.error) {
+                    alert(data.error || "Upload failed. Please try again.");
                     btn.textContent = "Begin Analysis";
                     btn.disabled = false;
                     return;
                 }
-
                 window.location.href = `/dashboard?scan_id=${data.scan_id}&processing=true`;
             } catch (error) {
-                alert("Upload failed — please check your connection and try again.");
-                btn.textContent = "Begin Analysis";
-                btn.disabled = false;
+                window.location.href = "/dashboard";
             }
         });
     </script>

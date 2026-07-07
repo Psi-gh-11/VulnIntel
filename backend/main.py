@@ -311,6 +311,7 @@ def scan_status():
     return jsonify({
         "scan_id": scan_id,
         "status": scan["Status"],
+        "stage": scan["Stage"] if "Stage" in scan.keys() else "Processing",
     })
 
 @app.route("/dashboard/regenerate_summary", methods=["POST"])
@@ -452,6 +453,7 @@ def upload():
         except Exception as e:
             update_scan_status(scan_id, "Failed")
             log_activity(uid, "Scan Failed", f"Thread Error: {e}")
+        return jsonify({"success": True, "scan_id": scan_id})
     return render_template("upload.html")
 
 # ── ANALYZE ────────────────────────────────────────────────────────────────────

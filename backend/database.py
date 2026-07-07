@@ -142,6 +142,11 @@ def init_db():
     _ensure_column(conn, "Vulnerabilities", "Confidence", "REAL DEFAULT 0.5")
     _ensure_column(conn, "Vulnerabilities", "Exposure", "REAL DEFAULT 0.5")
     _ensure_column(conn, "Vulnerabilities", "Risk_Breakdown", "TEXT")
+    _ensure_column(conn, "Scans", "Stage", "TEXT DEFAULT 'Queued'")
+    c.execute("""CREATE TABLE IF NOT EXISTS CVECache (
+        CVE TEXT PRIMARY KEY, NVD_Desc TEXT, NVD_Refs TEXT,
+        EPSS REAL, Cached_At TEXT DEFAULT CURRENT_TIMESTAMP
+    )""")
 
     conn.commit()
     conn.close()
@@ -949,3 +954,19 @@ def compare_scans(current_scan_id, previous_scan_id):
     persist = [k for k in cur if k in prev]
     return {"fixed": fixed, "new": new,
             "risk_delta": sum(cur[k]["Risk_Score"] for k in persist) - sum(prev[k]["Risk_Score"] for k in persist)}
+
+def update_scan_stage(scan_id, stage):
+    conn = get_conn()
+    conn.execute("UPDATE Scans SET Stage=? WHERE Scan_ID=?", (stage, scan_id))
+    conn.commit(); conn.close()
+
+def get_cve_cache(cve):
+    conn = get_conn()
+    row = conn.execute("SELECT * FROM CVECache WHERE CVE=? AND Cached_At >= datetime('now','-24 hours')", (cve,)).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+def set_cve_cache(cve, nvd_desc, nvd_refs, epss):
+    conn = get_conn()
+    conn.execute("INSERT OR REPLACE INTO CVECache (CVE, NVD_Desc, NVD_Refs, EPSS) VALUES (?,?,?,?)", (cve, nvd_desc, nvd_refs, epss))
+    conn.commit(); conn.close()
