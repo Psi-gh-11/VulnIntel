@@ -338,7 +338,7 @@
                 .then(data => {
                     elapsed += 10;
                     if (data.status === 'Completed') {
-                        banner.innerHTML = `✅ Scan ${scanId} completed successfully.
+                        banner.innerHTML = `<i data-lucide='tick'></i> Scan ${scanId} completed successfully.
                             <a href="/analyze?scan_id=${scanId}"><button>View Analysis</button></a>
                             <a href="/reports?scan_id=${scanId}"><button>View Report</button></a>
                             <button onclick="location.reload()">Refresh</button>`;
@@ -349,7 +349,7 @@
                     } else {
                         let msg = data.stage || 'Processing';
                         if (elapsed > 180) msg = "Hang tight, this scan is taking longer than usual but is still running.";
-                        banner.innerHTML = `🔄 ${msg}... (Scan #${scanId}, ${elapsed}s elapsed)`;
+                        banner.innerHTML = `<i data-lucide='refresh'></i> ${msg}... (Scan #${scanId}, ${elapsed}s elapsed)`;
                         setTimeout(checkStatus, 10000);
                     }
                 })
