@@ -331,30 +331,31 @@
                     window.location.replace(url.toString());
                 });
 
-                function checkStatus() {
-                    fetch(`/scan_status?scan_id=${scanId}`)
-                        .then(r => r.json())
-                        .then(data => {
-                            if (data.status && data.status !== 'Processing') {
-                                banner.innerHTML = `Scan ${scanId} is complete. Refreshing now...`;
-                                if (Notification.permission === 'granted') {
-                                    new Notification('VulnIntel', { body: `Scan ${scanId} complete — ${data.status}` });
-                                } else if (Notification.permission !== 'denied') {
-                                    Notification.requestPermission();
-                                }
-                                setTimeout(() => {
-                                    const url = new URL(window.location);
-                                    url.searchParams.delete('processing');
-                                    window.location.replace(url.toString());
-                                }, 1200);
-                            } else {
-                                setTimeout(checkStatus, 30000);
-                            }
-                        })
-                        .catch(() => setTimeout(checkStatus, 30000));
-                }
-
-                checkStatus();
+        let elapsed = 0;
+        function checkStatus() {
+            fetch(`/scan_status?scan_id=${scanId}`)
+                .then(r => r.json())
+                .then(data => {
+                    elapsed += 10;
+                    if (data.status === 'Completed') {
+                        banner.innerHTML = `✅ Scan ${scanId} completed successfully.
+                            <a href="/analyze?scan_id=${scanId}"><button>View Analysis</button></a>
+                            <a href="/reports?scan_id=${scanId}"><button>View Report</button></a>
+                            <button onclick="location.reload()">Refresh</button>`;
+                        if (Notification.permission === 'granted') new Notification('VulnIntel', { body: `Scan ${scanId} complete.` });
+                    } else if (data.status === 'Failed' || data.status === 'No Findings') {
+                        banner.innerHTML = `⚠ Scan ${scanId} ${data.status === 'Failed' ? 'failed' : 'found nothing'}.
+                            <button onclick="location.reload()">Retry / Refresh</button>`;
+                    } else {
+                        let msg = data.stage || 'Processing';
+                        if (elapsed > 180) msg = "Hang tight, this scan is taking longer than usual but is still running.";
+                        banner.innerHTML = `🔄 ${msg}... (Scan #${scanId}, ${elapsed}s elapsed)`;
+                        setTimeout(checkStatus, 10000);
+                    }
+                })
+                .catch(() => setTimeout(checkStatus, 10000));
+        }
+            checkStatus();
             }
         })();
     </script>
