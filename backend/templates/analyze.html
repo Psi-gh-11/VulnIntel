@@ -161,6 +161,17 @@
         {% endif %}
         {% endif %}
         {% endif %}
+        <div class="dashboard-panel" style="margin-bottom:25px;">
+            <div class="panel-title">
+                <i data-lucide="git-branch"></i>
+                <span>Attack Path Graph</span>
+                <button class="icon-btn" style="margin-left:auto;" onclick="loadAttackGraph()">
+                    <i data-lucide="refresh-cw"></i> Generate
+                </button>
+            </div>
+            <div id="graphChokePoint" style="margin-bottom:10px;color:#ff8c00;font-size:0.7rem;"></div>
+            <div id="attackGraphContainer" style="height:400px;background:#0B1020;border:1px solid rgba(4,255,171,0.2);"></div>
+        </div>
         <!-- AI Report Assistant — Analyze page version -->
         <div class="dashboard-panel" style="margin-bottom:30px;">
             <div class="panel-title">
@@ -277,6 +288,37 @@
             win.appendChild(div);
             win.scrollTop = win.scrollHeight;
         }
+    </script>
+    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <script>
+    function loadAttackGraph() {
+        if (!analyzeScanId) return;
+        fetch(`/scan/attack_graph/${analyzeScanId}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById("attackGraphContainer").innerHTML = `<p style="color:#ff4444;padding:20px;">${data.error}</p>`;
+                    return;
+                }
+                document.getElementById("graphChokePoint").textContent = data.choke_point
+                    ? `⚠ Choke point: patching ${data.choke_point} breaks the most attack paths.`
+                    : "No critical lateral-movement paths found.";
+
+                const nodes = new vis.DataSet(data.nodes.map(n => ({
+                    id: n.id, label: n.id,
+                    color: n.is_choke ? "#ff4444" : (n.id === "internet" ? "#29dfff" : "#04ffab")
+                })));
+                const edges = new vis.DataSet(data.edges.map(e => ({ from: e.from, to: e.to, arrows: "to" })));
+                new vis.Network(document.getElementById("attackGraphContainer"), { nodes, edges }, {
+                    nodes: { shape: "dot", size: 14, font: { color: "#29dfff" } },
+                    edges: { color: "#04ffab55" },
+                    physics: { stabilization: true }
+                });
+            })
+            .catch(() => {
+                document.getElementById("attackGraphContainer").innerHTML = `<p style="color:#ff4444;padding:20px;">Failed to load graph.</p>`;
+            });
+    }
     </script>
     <script src="./static/script.js"></script>
     <script src="./static/analyze.js"></script>

@@ -271,11 +271,6 @@
         function switchScan(scanId) {
             window.location.href = "/dashboard?scan_id=" + scanId;
         }
-    </script>
-    <script>
-        function switchScan(scanId) {
-            window.location.href = "/dashboard?scan_id=" + scanId;
-        }
 
         function regenerateSummary(scanId) {
             const btn  = document.getElementById("regenBtn");
@@ -342,18 +337,21 @@
                         .then(data => {
                             if (data.status && data.status !== 'Processing') {
                                 banner.innerHTML = `Scan ${scanId} is complete. Refreshing now...`;
+                                if (Notification.permission === 'granted') {
+                                    new Notification('VulnIntel', { body: `Scan ${scanId} complete — ${data.status}` });
+                                } else if (Notification.permission !== 'denied') {
+                                    Notification.requestPermission();
+                                }
                                 setTimeout(() => {
                                     const url = new URL(window.location);
                                     url.searchParams.delete('processing');
                                     window.location.replace(url.toString());
                                 }, 1200);
                             } else {
-                                setTimeout(checkStatus, 15000);
+                                setTimeout(checkStatus, 30000);
                             }
                         })
-                        .catch(() => {
-                            setTimeout(checkStatus, 30000);
-                        });
+                        .catch(() => setTimeout(checkStatus, 30000));
                 }
 
                 checkStatus();

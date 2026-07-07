@@ -2,7 +2,7 @@ from dotenv import load_dotenv
 load_dotenv()
 from flask import (Flask, render_template, request, redirect, session, jsonify, send_file)
 from database import (init_db, add_user, get_user, get_email,
-    create_scan, update_scan_status, update_scan_counts,
+    create_scan, update_scan_status, update_scan_counts, has_active_scan,
     get_scans_by_user, get_latest_scan, get_scan,
     add_vulnerability, get_vulns_by_scan, get_vuln, update_vuln_status,
     add_enrichment, get_enrichment, get_enrichments_by_scan,
@@ -21,7 +21,8 @@ from datetime import datetime
 import requests as req
 from enrichment import run_enrichment_pipeline, call_ollama, is_significant_finding, build_dedupe_key
 import bcrypt
-import os, threading
+import os, threading, json
+from graph_engine import build_attack_graph, find_choke_point, graph_to_json
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "dev-secret-change-this")
@@ -223,7 +224,7 @@ def dashboard():
         # Enrich display fields
         for v in deduped_vulns:
             e = get_enrichment(v["Vuln_ID"])
-            v["epss"]   = round(e["EPSS_Score"] * 100, 2) if e else 0
+            v["epss"] = round(e["EPSS_Score"], 4) if e else 0
             v["kev"]    = "Yes" if (e and e["KEV_Flag"]) else "No"
             v["risk"]   = round(v["Risk_Score"], 1)
             v["status"] = v["Status"]
@@ -419,12 +420,16 @@ def upload():
         target      = request.form.get("target", "").strip()
         criticality = request.form.get("criticality", "Medium")
         file        = request.files.get("scan_file")
- 
         if not file or file.filename == "":
             return jsonify({"error": "No file selected."}), 400
         if not target:
             return jsonify({"error": "Target is required."}), 400
- 
+        existing_id = has_active_scan(uid, target, tool)
+        if existing_id:
+            return jsonify({
+                "error": "A scan for this target is already processing. Please wait for it to complete.",
+                "scan_id": existing_id
+            }), 409
         filename  = f"{uid}_{tool}_{file.filename}"
         file_path = os.path.join(UPLOAD_FOLDER, filename)
         file.save(file_path)
@@ -468,6 +473,10 @@ def analyze():
             d = dict(v)
             e = get_enrichment(d["Vuln_ID"])
             d["enrichment"] = dict(e) if e else {}
+            try:
+                d["risk_breakdown"] = json.loads(d.get("Risk_Breakdown") or "{}")
+            except Exception:
+                d["risk_breakdown"] = {}
             vulns.append(d)
     elif scans:
         # Default to latest scan
@@ -917,6 +926,23 @@ def confirm_delete_all():
     log_activity(uid, "All Scans Deleted", "User confirmed 2FA deletion of all scans")
     return jsonify({"success": True})
  
+
+@app.route("/scan/attack_graph/<int:scan_id>")
+@login_required
+def attack_graph(scan_id):
+    uid = session["User_ID"]
+    scan = get_scan(scan_id)
+    if not scan or scan["User_ID"] != uid:
+        return jsonify({"error": "Scan not found."}), 404
+
+    vulns = [dict(v) for v in get_vulns_by_scan(scan_id)]
+    if not vulns:
+        return jsonify({"error": "No findings to graph."}), 404
+
+    asset_map = {v["Host"]: scan["Criticality"] for v in vulns}
+    G = build_attack_graph(vulns, asset_map)
+    choke = find_choke_point(G)
+    return jsonify(graph_to_json(G, choke))
  
 # ── DELETE ACCOUNT ───────────────────────────────────────────────────────
  
@@ -1244,6 +1270,25 @@ Be thorough and professional."""
         return jsonify({"reply": reply})
     except Exception as e:
         return jsonify({"reply": f"Error: {e} — is Ollama running?"})
+
+# ── COPLIOT CHAT FEATURE ────────────────────────────────────────────────────────────────
+
+@app.route("/copilot/chat", methods=["POST"])
+@login_required
+def copilot_chat():
+    uid = session["User_ID"]
+    message = request.form.get("message","").strip()
+    conn = get_conn()
+    vulns = [dict(r) for r in conn.execute(
+        """SELECT v.CVE, v.Severity, v.Risk_Score, v.Host, e.EPSS_Score, e.KEV_Flag
+           FROM Vulnerabilities v LEFT JOIN Enrichment e ON v.Vuln_ID=e.Vuln_ID
+           WHERE v.User_ID=? AND v.Status!='Resolved' ORDER BY v.Risk_Score DESC LIMIT 30""", (uid,))]
+    conn.close()
+    ctx = "\n".join(f"- {v['CVE']} | {v['Severity']} | Risk {v['Risk_Score']}% | {v['Host']}" for v in vulns)
+    prompt = f"You are VulnIntel's local security copilot. User's active findings:\n{ctx}\n\nQuestion: {message}\nAnswer concisely, reference specific CVEs."
+    resp = req.post(os.getenv("OLLAMA_URL","http://localhost:11434/api/generate"),
+                     json={"model": os.getenv("OLLAMA_MODEL","mistral"), "prompt": prompt, "stream": False}, timeout=60)
+    return jsonify({"reply": resp.json().get("response","No response.") if resp.status_code==200 else "Ollama unavailable."})
 
 # ── ENTRY POINT ────────────────────────────────────────────────────────────────
 

@@ -30,10 +30,11 @@ except ImportError:
     from parsers.normalizer import normalize
 
 from database import (
-    add_vulnerability, update_vuln_risk,
-    add_enrichment, update_scan_status, update_scan_counts,
+    add_vulnerability, upsert_vuln_history, update_vuln_risk,
+    update_vuln_risk_breakdown, add_enrichment, update_scan_status, update_scan_counts,
     log_activity
 )
+import json
 
 # ── CONFIG ─────────────────────────────────────────────────────────────────────
 
@@ -170,6 +171,7 @@ def run_enrichment_pipeline(scan_id, user_id, tool, file_path, criticality):
                 confidence  = f.get("confidence", 0.5),
                 exposure    = f.get("exposure", 0.5),
             )
+            upsert_vuln_history(user_id, f["host"], f["port"], f["cve"], f["description"])
             vuln_ids.append((vid, f))
 
         # Step 3 — Fetch KEV once for entire pipeline run
@@ -191,7 +193,7 @@ def run_enrichment_pipeline(scan_id, user_id, tool, file_path, criticality):
                     kev_flag = cve in kev_set
 
                 # Step 5 — Risk score
-                risk_score = calculate_risk(
+                risk_score, risk_breakdown = calculate_risk(
                     cvss=finding["cvss"],
                     epss=epss_score,
                     kev_flag=kev_flag,
@@ -203,6 +205,7 @@ def run_enrichment_pipeline(scan_id, user_id, tool, file_path, criticality):
                 )
 
                 update_vuln_risk(vuln_id, risk_score, epss_score)
+                update_vuln_risk_breakdown(vuln_id, json.dumps(risk_breakdown))
 
                 # Step 6 — LLM analysis
                 llm_summary, llm_remediation = call_ollama(
@@ -292,8 +295,22 @@ def calculate_risk(cvss, epss, kev_flag, criticality, confidence=0.5, exposure=0
     raw = (
         cvss_component + epss_component + kev_component + exploit_component +
         confidence_component + exposure_component + asset_component + business_component
-    ) * 100 * criticality_multiplier
-    return round(min(max(raw, 0.0), 100.0), 2)
+    ) * criticality_multiplier  # now 0.0–1.08 range, not pre-multiplied by 100
+
+    # Soft-saturating curve instead of a hard clip — approaches 100 asymptotically,
+    # so two different Critical findings don't both flatten to exactly 100.
+    breakdown = {
+        "CVSS": round(cvss_component*100*criticality_multiplier,1),
+        "EPSS": round(epss_component*100*criticality_multiplier,1),
+        "KEV": round(kev_component*100*criticality_multiplier,1),
+        "Exploit_Availability": round(exploit_component*100*criticality_multiplier,1),
+        "Confidence": round(confidence_component*100*criticality_multiplier,1),
+        "Exposure": round(exposure_component*100*criticality_multiplier,1),
+        "Asset_Criticality": round(asset_component*100*criticality_multiplier,1),
+        "Business_Impact": round(business_component*100*criticality_multiplier,1),
+    }
+    score = 100 * (1 - pow(2.718281828, -2.1 * raw))
+    return round(min(max(score,0.0),99.5),2), breakdown
 
 
 def normalize_asset_criticality(value):

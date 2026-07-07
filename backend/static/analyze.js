@@ -36,7 +36,14 @@ function openDetail(vulnId) {
                 <strong style="color:${riskColor}">${risk}%</strong>
             </div>
         </div>
-
+        <h4>Risk Breakdown</h4>
+        <div class="drawer-score-row">
+            ${vuln.risk_breakdown ? Object.entries(vuln.risk_breakdown).map(([k,v]) => `
+                <div class="drawer-score-box">
+                    <span>${k.replace(/_/g," ")}</span>
+                    <strong>+${v}</strong>
+                </div>`).join("") : "<p>No breakdown available.</p>"}
+        </div>
         <h4>Vulnerability Info</h4>
         <p><strong style="color:#04ffab">CVE:</strong> ${vuln.CVE || "N/A"}</p>
         <p><strong style="color:#04ffab">CWE:</strong> ${vuln.CWE || "N/A"}</p>

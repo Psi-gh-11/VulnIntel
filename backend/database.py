@@ -129,9 +129,19 @@ def init_db():
         FOREIGN KEY (User_ID) REFERENCES Users(User_ID)
     )""")
 
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS VulnHistory (
+        History_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        User_ID INTEGER, Fingerprint TEXT, CVE TEXT, Host TEXT,
+        First_Seen TEXT DEFAULT CURRENT_TIMESTAMP, Last_Seen TEXT,
+        Status TEXT DEFAULT 'Open', Recurrence_Count INTEGER DEFAULT 1,
+        Resolved_At TEXT
+    )""")
+
     _ensure_column(conn, "Vulnerabilities", "Category", "TEXT DEFAULT 'vulnerability'")
     _ensure_column(conn, "Vulnerabilities", "Confidence", "REAL DEFAULT 0.5")
     _ensure_column(conn, "Vulnerabilities", "Exposure", "REAL DEFAULT 0.5")
+    _ensure_column(conn, "Vulnerabilities", "Risk_Breakdown", "TEXT")
 
     conn.commit()
     conn.close()
@@ -184,6 +194,20 @@ def create_scan(user_id, tool, target, criticality, file_name):
     conn.commit()
     conn.close()
     return scan_id
+
+def has_active_scan(user_id, target, tool, window_minutes=10):
+    """Blocks duplicate uploads: True if user already has a Processing/queued
+    scan for this exact target+tool started within the last `window_minutes`."""
+    conn = get_conn()
+    row = conn.execute(
+        """SELECT Scan_ID FROM Scans
+           WHERE User_ID=? AND Target=? AND Tool=? AND Status='Processing'
+           AND Scanned_At >= datetime('now', ?)
+           LIMIT 1""",
+        (user_id, target, tool, f"-{window_minutes} minutes")
+    ).fetchone()
+    conn.close()
+    return row["Scan_ID"] if row else None
 
 def update_scan_status(scan_id, status):
     conn = get_conn()
@@ -296,6 +320,15 @@ def update_vuln_risk(vuln_id, risk_score, epss):
     conn.execute(
         "UPDATE Vulnerabilities SET Risk_Score=?, EPSS=? WHERE Vuln_ID=?",
         (risk_score, epss, vuln_id)
+    )
+    conn.commit()
+    conn.close()
+
+def update_vuln_risk_breakdown(vuln_id, breakdown_json):
+    conn = get_conn()
+    conn.execute(
+        "UPDATE Vulnerabilities SET Risk_Breakdown=? WHERE Vuln_ID=?",
+        (breakdown_json, vuln_id)
     )
     conn.commit()
     conn.close()
@@ -891,3 +924,28 @@ def mark_stuck_scans_failed():
     """)
     conn.commit()
     conn.close()
+
+def upsert_vuln_history(user_id, host, port, cve, description):
+    fp = f"{host}:{port}:{cve or description[:50]}".lower()
+    conn = get_conn()
+    row = conn.execute("SELECT * FROM VulnHistory WHERE User_ID=? AND Fingerprint=?", (user_id, fp)).fetchone()
+    if row:
+        if row["Status"] == "Resolved":
+            conn.execute("UPDATE VulnHistory SET Status='Reopened', Last_Seen=CURRENT_TIMESTAMP, Recurrence_Count=Recurrence_Count+1 WHERE History_ID=?", (row["History_ID"],))
+        else:
+            conn.execute("UPDATE VulnHistory SET Last_Seen=CURRENT_TIMESTAMP WHERE History_ID=?", (row["History_ID"],))
+    else:
+        conn.execute("INSERT INTO VulnHistory (User_ID, Fingerprint, CVE, Host, Last_Seen) VALUES (?,?,?,?,CURRENT_TIMESTAMP)", (user_id, fp, cve, host))
+    conn.commit(); 
+    conn.close()
+
+def compare_scans(current_scan_id, previous_scan_id):
+    conn = get_conn()
+    cur = {f"{v['Host']}:{v['Port']}:{v['CVE']}": v for v in conn.execute("SELECT * FROM Vulnerabilities WHERE Scan_ID=?", (current_scan_id,))}
+    prev = {f"{v['Host']}:{v['Port']}:{v['CVE']}": v for v in conn.execute("SELECT * FROM Vulnerabilities WHERE Scan_ID=?", (previous_scan_id,))}
+    conn.close()
+    fixed   = [k for k in prev if k not in cur]
+    new     = [k for k in cur if k not in prev]
+    persist = [k for k in cur if k in prev]
+    return {"fixed": fixed, "new": new,
+            "risk_delta": sum(cur[k]["Risk_Score"] for k in persist) - sum(prev[k]["Risk_Score"] for k in persist)}
