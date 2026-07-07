@@ -235,11 +235,9 @@ About VulnIntel - Information Page.
 
 ## Signup Page
 User registration interface.
+Implemented password strength checker for security.
 
 ![Signup](screenshots/SignUp1.png)
-
-Password Strength Checker Featured for Security.
-
 ![Signup](screenshots/SignUp2.png)
 
 ---
