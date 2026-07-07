@@ -20,6 +20,7 @@ The system is designed for **local deployment with LLaMA-based AI integration**,
 - Interactive dashboards and alerts
 - Professional report generation
 - Secure authentication system
+- Attack Path Graph Feature to map and diagnose supply-chain attack scenarios
 
 ---
 
@@ -236,6 +237,9 @@ About VulnIntel - Information Page.
 User registration interface.
 
 ![Signup](screenshots/SignUp1.png)
+
+Password Strength Checker Featured for Security.
+
 ![Signup](screenshots/SignUp2.png)
 
 ---
@@ -252,7 +256,8 @@ Displays:
 - Total vulnerabilities  
 - Severity breakdown  
 - Risk metrics  
-- Recent scans  
+- Recent scan logs
+- Overall findings
 
 ![Dashboard](screenshots/Dashboard1.png)
 ![Dashboard](screenshots/Dashboard2.png)
@@ -264,7 +269,12 @@ Displays:
 ---
 
 ## Upload Page
-Upload scan reports from supported tools for processing.
+Upload scan reports (only .xml, .json formats supported) from external cybersecurity testing tools for processing.
+
+- NMAP SCAN
+- OWASP ZAP SCAN
+- BURP SUITE SCAN
+- OTHERS - OPENVAS, NIKTO, SQLMAP SCAN
 
 ![Upload](screenshots/Upload1.png)
 ![Upload](screenshots/Upload2.png)
@@ -299,6 +309,9 @@ Displays critical/high-risk vulnerability alerts.
 
 ## Reports Page
 Generated professional security reports with structured findings.
+
+- Formats Supported: HTML, PDF
+- Preview of reports available on same page and later as download.
 
 ![Reports](screenshots/Reports1.png)
 ![Reports](screenshots/Reports2.png)
@@ -348,7 +361,7 @@ User configuration:
 - Role-Based Access Control (RBAC)  
 - Multi-user team dashboards  
 - Real-time scanning support  
-- Cloud deployment option  
+- Private/Hybrid Cloud hosting and deployment option  
 - Advanced AI agent workflows  
 - PDF/DOCX export improvements  
 - SIEM integration (Splunk, ELK)  
