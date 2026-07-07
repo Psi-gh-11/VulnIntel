@@ -91,30 +91,39 @@ def parse_nikto(raw_output):
 # ----------------------------
 def parse_sqlmap(raw_output):
     findings = []
-
     if isinstance(raw_output, str):
         lines = raw_output.splitlines()
     else:
         lines = []
 
-    injection_pattern = re.compile(r"(Parameter|Payload|inject|SQL)", re.IGNORECASE)
+    injection_pattern = re.compile(r"(parameter|payload|inject|sql)", re.IGNORECASE)
+    dbms_pattern = re.compile(r"(back-end DBMS|banner|current user|current database|is DBA)", re.IGNORECASE)
+    waf_pattern = re.compile(r"(WAF|IPS|firewall detected)", re.IGNORECASE)
 
     for line in lines:
+        line = line.strip()
+        if not line:
+            continue
         if injection_pattern.search(line):
             findings.append(normalize_common_finding({
-                "host": "",
-                "port": "",
-                "service": "database",
-                "severity": "High",
-                "description": line.strip(),
-                "cve": "",
-                "cwe": "SQL Injection",
-                "risk_score": 8.5,
-                "cvss": 9.0,
+                "host": "", "port": "", "service": "database",
+                "severity": "High", "description": line,
+                "cve": "", "cwe": "SQL Injection", "risk_score": 8.5, "cvss": 9.0,
+            }))
+        elif dbms_pattern.search(line):
+            findings.append(normalize_common_finding({
+                "host": "", "port": "", "service": "database",
+                "severity": "Medium", "description": f"Information disclosure via sqlmap: {line}",
+                "cve": "", "cwe": "CWE-200", "risk_score": 5.0, "cvss": 5.3,
+            }))
+        elif waf_pattern.search(line):
+            findings.append(normalize_common_finding({
+                "host": "", "port": "", "service": "database",
+                "severity": "Low", "description": f"WAF/IPS interference noted: {line}",
+                "cve": "", "cwe": None, "risk_score": 2.0, "cvss": 0.0,
             }))
 
     return findings
-
 
 # ----------------------------
 # GENERIC FALLBACK PARSER
