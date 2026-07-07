@@ -280,6 +280,8 @@ Local LLaMA-powered vulnerability interpretation and remediation guidance.
 ![Analyze](screenshots/Analyze4.png)
 ![Analyze](screenshots/Analyze5.png)
 ![Analyze](screenshots/Analyze6.png)
+![Analyze](screenshots/Analyze7.png)
+![Analyze](screenshots/Analyze8.png)
 
 ---
 
