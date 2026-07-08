@@ -12,8 +12,12 @@
     src: url("../fonts/PressStart2P-Regular.ttf") format("truetype");
 }
 @font-face {
-    font-family: "Monoton";
-    src: url("../fonts/Monoton-Regular.ttf") format("truetype");
+    font-family: "Orbitron";
+    src: url("../fonts/Orbitron-Regular.ttf") format("truetype");
+}
+@font-face {
+    font-family: "Orbitron";
+    src: url("../fonts/ZenDots-Regular.ttf") format("truetype");
 }
 body {
     background-color: #0B1020;
@@ -35,8 +39,6 @@ body {
 .logo{
     color:#04ffab;
     font-size: 18px;
-    font-family: "Monoton", cursive;
-    font-size: 35px;
 }
 .nav-links{
     display: flex;

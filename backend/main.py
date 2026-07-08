@@ -3,7 +3,7 @@ load_dotenv()
 from flask import (Flask, render_template, request, redirect, session, jsonify, send_file)
 from database import (init_db, add_user, get_user, get_email,
     create_scan, update_scan_status, update_scan_counts, has_active_scan,
-    get_scans_by_user, get_latest_scan, get_scan,
+    get_scans_by_user, get_latest_scan, get_scan, get_scan_completeness,
     add_vulnerability, get_vulns_by_scan, get_vuln, update_vuln_status,
     add_enrichment, get_enrichment, get_enrichments_by_scan,
     update_enrichment_llm, mark_stuck_scans_failed, get_parser_verification,
@@ -1373,6 +1373,15 @@ def intel_confirm_import():
         return jsonify({"error": str(e)}), 400
     finally:
         os.remove(path)
+
+@app.route("/analyze/scan_completeness")
+@login_required
+def scan_completeness_route():
+    scan_id = request.args.get("scan_id")
+    if not scan_id:
+        return jsonify({"error": "scan_id required"}), 400
+    report = get_scan_completeness(int(scan_id))
+    return jsonify(report or {"error": "No completeness report for this scan."})
 
 # ── ENTRY POINT ────────────────────────────────────────────────────────────────
 

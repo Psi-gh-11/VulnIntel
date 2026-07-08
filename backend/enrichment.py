@@ -36,12 +36,14 @@ from database import (
     add_vulnerability, upsert_vuln_history, update_vuln_risk,
     update_vuln_risk_breakdown, add_enrichment, update_scan_status,
     update_scan_counts, update_scan_stage, get_cve_cache, set_cve_cache,
-    save_parser_verification, log_activity,
+    save_parser_verification, log_activity, save_scan_completeness,
     lookup_nvd_local, lookup_epss_local, lookup_kev_local, update_vuln_confidence_breakdown
 )
 from services.confidence_engine import score_finding_confidence
 from services.parser_validator import run_verification
 import json, time
+from services.normalization_engine import normalize_finding
+from services.scan_completeness import analyze_scan_completeness
 from concurrent.futures import ThreadPoolExecutor
 
 # ── CONFIG ─────────────────────────────────────────────────────────────────────
@@ -151,6 +153,12 @@ def run_enrichment_pipeline(scan_id, user_id, tool, file_path, criticality):
             save_parser_verification(scan_id, verification_report.to_dict())
             if verification_report.errors:
                 log_activity(user_id, "Parser Verification Warning", f"Scan {scan_id}: {verification_report.errors}")
+
+            completeness_report = analyze_scan_completeness(tool, file_path)
+            save_scan_completeness(scan_id, completeness_report)
+            if completeness_report["coverage_percent"] < 50:
+                log_activity(user_id, "Low Scan Coverage", f"Scan {scan_id}: {completeness_report['coverage_percent']}%")
+
             # Step 1 — Parse and filter the dataset used for reporting and scoring
             findings = deduplicate_findings(normalize(tool, file_path))
         except Exception as e:
@@ -162,9 +170,10 @@ def run_enrichment_pipeline(scan_id, user_id, tool, file_path, criticality):
             log_activity(user_id, "Scan Complete", f"Scan {scan_id} — 0 findings")
             return
 
-        # Step 2 — Insert vulnerabilities
+        # Step 2 — Normalize + insert vulnerabilities
         vuln_ids = []
         for f in findings:
+            f = normalize_finding(f)
             vid = add_vulnerability(
                 scan_id     = scan_id,
                 user_id     = user_id,
@@ -180,6 +189,9 @@ def run_enrichment_pipeline(scan_id, user_id, tool, file_path, criticality):
                 category    = f.get("category", "vulnerability"),
                 confidence  = f.get("confidence", 0.5),
                 exposure    = f.get("exposure", 0.5),
+                canonical_product  = f.get("canonical_product"),
+                canonical_version  = f.get("canonical_version"),
+                canonical_protocol = f.get("canonical_protocol"),
             )
             upsert_vuln_history(user_id, f["host"], f["port"], f["cve"], f["description"])
             vuln_ids.append((vid, f))

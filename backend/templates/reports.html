@@ -4,10 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VulnIntel - Reports</title>
-    <link rel="stylesheet" href="./static/styles.css">
-    <link rel="stylesheet" href="./static/styles_additions.css">
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="./static/css/styles.css">
 </head>
 <body>
 <div class="sidebar" id="sidebar">
@@ -237,7 +234,8 @@
         <iframe id="previewFrame" src="" frameborder="0"></iframe>
     </div>
 
-    <script src="./static/script.js"></script>
+    <script src="./static/js/script.js"></script>
+    <script src="{{ url_for('static', filename='js/lucide.js') }}"></script>
     <script>
         lucide.createIcons();
 

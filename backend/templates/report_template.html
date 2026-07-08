@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VAPT Report — {{ scan.Target }}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
     <style>
         /* Self-contained — no external CSS dependency */
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -611,5 +610,6 @@
 <div class="report-footer">
     &copy; 2026 &bull; Dev: <a style="text-decoration: none;" href="https://github.com/Psi-gh-11" target="_blank">Prachi Shankar Inamdar</a> &bull; Maint: <a style="text-decoration: none;" href="https://bel-india.in/">BEL</a> &bull; All Rights Reserved &bull; CONFIDENTIAL — Do not distribute
 </div>
+<script src="{{ url_for('static', filename='js/lucide.js') }}"></script>
 </body>
 </html>

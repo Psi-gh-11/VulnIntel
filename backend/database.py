@@ -181,6 +181,14 @@ def init_db():
         CWE_ID TEXT, Technique_ID TEXT, Technique_Name TEXT, CAPEC_ID TEXT, CAPEC_Name TEXT
     )""")
 
+    c.execute("""CREATE TABLE IF NOT EXISTS ScanCompleteness (
+        Completeness_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        Scan_ID INTEGER NOT NULL UNIQUE,
+        Report_JSON TEXT,
+        Created_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (Scan_ID) REFERENCES Scans(Scan_ID)
+    )""")
+
     _ensure_column(conn, "Vulnerabilities", "Category", "TEXT DEFAULT 'vulnerability'")
     _ensure_column(conn, "Vulnerabilities", "Confidence", "REAL DEFAULT 0.5")
     _ensure_column(conn, "Vulnerabilities", "Exposure", "REAL DEFAULT 0.5")
@@ -200,6 +208,9 @@ def init_db():
         Warnings TEXT, Errors TEXT, Imported_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )""")
     _ensure_column(conn, "Vulnerabilities", "Confidence_Breakdown", "TEXT")
+    _ensure_column(conn, "Vulnerabilities", "Canonical_Product", "TEXT")
+    _ensure_column(conn, "Vulnerabilities", "Canonical_Version", "TEXT")
+    _ensure_column(conn, "Vulnerabilities", "Canonical_Protocol", "TEXT")
 
     conn.commit()
     conn.close()
@@ -330,17 +341,20 @@ def get_latest_scan(user_id):
 
 def add_vulnerability(scan_id, user_id, cve, cvss, cwe, severity,
                       host, port, protocol, service, description,
-                      category='vulnerability', confidence=0.5, exposure=0.5):
+                      category='vulnerability', confidence=0.5, exposure=0.5,
+                      canonical_product=None, canonical_version=None, canonical_protocol=None):
     conn = get_conn()
     c = conn.cursor()
     c.execute(
         """INSERT INTO Vulnerabilities
            (Scan_ID, User_ID, CVE, CVSS, CWE, Severity,
-            Host, Port, Protocol, Service, Description, Category, Confidence, Exposure)
-           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            Host, Port, Protocol, Service, Description, Category, Confidence, Exposure,
+            Canonical_Product, Canonical_Version, Canonical_Protocol)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (scan_id, user_id, cve, cvss, cwe, severity,
          host, port, protocol, service, description,
-         category, confidence, exposure)
+         category, confidence, exposure,
+         canonical_product, canonical_version, canonical_protocol)
     )
     vuln_id = c.lastrowid
     conn.commit()
@@ -1123,3 +1137,16 @@ def update_vuln_confidence_breakdown(vuln_id, breakdown_json):
     conn = get_conn()
     conn.execute("UPDATE Vulnerabilities SET Confidence_Breakdown=? WHERE Vuln_ID=?", (breakdown_json, vuln_id))
     conn.commit(); conn.close()
+
+def save_scan_completeness(scan_id, report_dict):
+    conn = get_conn()
+    conn.execute("""INSERT INTO ScanCompleteness (Scan_ID, Report_JSON) VALUES (?,?)
+        ON CONFLICT(Scan_ID) DO UPDATE SET Report_JSON=excluded.Report_JSON""",
+        (scan_id, __import__("json").dumps(report_dict)))
+    conn.commit(); conn.close()
+
+def get_scan_completeness(scan_id):
+    conn = get_conn()
+    row = conn.execute("SELECT Report_JSON FROM ScanCompleteness WHERE Scan_ID=?", (scan_id,)).fetchone()
+    conn.close()
+    return __import__("json").loads(row["Report_JSON"]) if row else None

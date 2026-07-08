@@ -4,9 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VulnIntel - Upload Scan</title>
-    <link rel="stylesheet" href="./static/styles.css">
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="./static/css/styles.css">
 </head>
 <body>
     <div class="sidebar" id="sidebar">
@@ -194,7 +192,8 @@
         <footer>&copy; 2026 &bull; Dev: <a style="text-decoration: none;" href="https://github.com/Psi-gh-11" target="_blank">Prachi Shankar Inamdar</a> &bull; Maint: <a style="text-decoration: none;" href="https://bel-india.in/">BEL</a> &bull; All Rights Reserved</footer>
     </div>
 
-    <script src="./static/script.js"></script>
+    <script src="./static/js/script.js"></script>
+    <script src="{{ url_for('static', filename='js/lucide.js') }}"></script>
     <script>
         lucide.createIcons();
 

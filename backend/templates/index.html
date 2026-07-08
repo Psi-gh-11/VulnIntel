@@ -4,10 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VulnIntel - AI-Assisted Vulnerability Intelligence and Threat Reporting Platform</title>
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Bruno+Ace&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./static/styles.css">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="./static/css/styles.css">
     <style>
         h1, p {color: rgb(41, 223, 255);}
         .down {margin-top: 325px;}
@@ -17,7 +14,7 @@
     <nav class="navbar">
         <div class="logo">
             <i class="brand-icon" data-lucide="fingerprint"></i>
-            <span>VulnIntel</span>
+            <span style="color: rgb(181, 102, 255); font-size: 27px; letter-spacing: 2px; font-family: 'ZedDot;'"><b>VulnIntel</b></span>
         </div>
         <div class="nav-links">
             <a href="/about">
@@ -46,6 +43,7 @@
         </div>
     </main>
     <footer>&copy; 2026 &bull; Dev: <a style="text-decoration: none;" href="https://github.com/Psi-gh-11" target="_blank">Prachi Shankar Inamdar</a> &bull; Maint: <a style="text-decoration: none;" href="https://bel-india.in/">BEL</a> &bull; All Rights Reserved</footer>
+    <script src="{{ url_for('static', filename='js/lucide.js') }}"></script>
     <script>lucide.createIcons();</script>
 </body>
 </html>

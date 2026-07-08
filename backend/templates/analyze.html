@@ -4,9 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VulnIntel - Analyze</title>
-    <link rel="stylesheet" href="./static/styles.css">
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="./static/css/styles.css">
 </head>
 <body>
     <div class="sidebar" id="sidebar">
@@ -83,6 +81,39 @@
             </div>
             <div id="pvReportBody" style="display:none;padding-top:15px;">Loading...</div>
         </div>
+        <div class="dashboard-panel" style="margin-bottom:25px;">
+            <div class="panel-title" style="cursor:pointer;" onclick="toggleSCReport()">
+                <i data-lucide="scan-search"></i>
+                <span>Scan Completeness Report</span>
+                <i data-lucide="chevron-down" id="scChevron" style="margin-left:auto;"></i>
+            </div>
+            <div id="scReportBody" style="display:none;padding-top:15px;">Loading...</div>
+        </div>
+        <script>
+        function toggleSCReport() {
+            const body = document.getElementById("scReportBody");
+            const chevron = document.getElementById("scChevron");
+            const opening = body.style.display === "none";
+            body.style.display = opening ? "block" : "none";
+            chevron.style.transform = opening ? "rotate(180deg)" : "rotate(0deg)";
+            if (opening && !body.dataset.loaded) {
+                fetch(`/analyze/scan_completeness?scan_id={{ selected.Scan_ID }}`)
+                    .then(r => r.json())
+                    .then(d => {
+                        if (d.error) { body.innerHTML = `<p style="color:#ff8c00;">${d.error}</p>`; return; }
+                        const presentHtml = d.modules_present.map(m => `<li style="color:#04ffab;">✅ ${m}</li>`).join("");
+                        const missingHtml = d.modules_missing.map(m => `<li style="color:#ff8c00;">✖ ${m}</li>`).join("");
+                        const recsHtml = d.recommendations.map(r => `<li style="color:#29dfff;">→ ${r}</li>`).join("");
+                        body.innerHTML = `
+                            <div class="overview-grid"><div class="overview-card"><h3>Coverage</h3><h1>${d.coverage_percent}%</h1></div></div>
+                            <h4 style="margin-top:15px;color:#04ffab;">Modules Used</h4><ul>${presentHtml || "<li>None detected</li>"}</ul>
+                            <h4 style="margin-top:15px;color:#ff8c00;">Modules Missing</h4><ul>${missingHtml || "<li>None</li>"}</ul>
+                            <h4 style="margin-top:15px;color:#29dfff;">Recommendations</h4><ul>${recsHtml || "<li>None</li>"}</ul>`;
+                        body.dataset.loaded = "1";
+                    });
+            }
+        }
+        </script>
         <script>
         function togglePVReport() {
             const body = document.getElementById("pvReportBody");
@@ -364,8 +395,9 @@
             });
     }
     </script>
-    <script src="./static/script.js"></script>
-    <script src="./static/analyze.js"></script>
+    <script src="./static/js/script.js"></script>
+    <script src="./static/js/analyze.js"></script>
+    <script src="{{ url_for('static', filename='js/lucide.js') }}"></script>
     <script>lucide.createIcons();</script>
 </body>
 </html>
