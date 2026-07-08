@@ -11,7 +11,7 @@
         <div class="sidebar-top">
             <div class="logo">
                 <i class="brand-icon" data-lucide="bug-play"></i>
-                <span>VulnIntel</span>
+                <span class="icon-head">VulnIntel</span>
             </div>
             <button class="toggle-btn" onclick="toggleSidebar()">
                 <i data-lucide="panel-left-close"></i>
@@ -327,6 +327,7 @@
                         let msg = data.stage || 'Processing';
                         if (elapsed > 180) msg = "Hang tight, this scan is taking longer than usual but is still running.";
                         banner.innerHTML = `<i data-lucide='refresh'></i> ${msg}... (Scan #${scanId}, ${elapsed}s elapsed)`;
+                        lucide.createIcons();
                         setTimeout(checkStatus, 10000);
                     }
                 })
@@ -336,9 +337,9 @@
             }
         })();
     </script>
-    <script src="./static/js/script.js"></script>
     <script src="{{ url_for('static', filename='js/lucide.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/chart.umd.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/chart.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
     <script>lucide.createIcons();</script>
 </body>
 </html>

@@ -11,7 +11,7 @@
     <div class="sidebar-top">
         <div class="logo">
             <i class="brand-icon" data-lucide="bug-play"></i>
-            <span>VulnIntel</span>
+            <span class="icon-head">VulnIntel</span>
         </div>
         <button class="toggle-btn" onclick="toggleSidebar()">
             <i data-lucide="panel-left-close"></i>
@@ -54,8 +54,18 @@
 
 <div class="dashboard-panel" style="margin-top:20px;">
     <div class="panel-title"><i data-lucide="upload"></i><span>Import New Package</span></div>
-    <input type="text" id="packVersion" placeholder="Version label e.g. 2026-07" style="margin-bottom:10px;width:100%;">
-    <input type="file" id="packFile" accept=".zip" style="margin-bottom:10px;">
+        <input type="text" class="intel-input" id="packVersion" placeholder="Version label e.g. 2026-07" style="margin-bottom:10px;width:100%;">
+        <label for="packFile" class="intel-upload-box" style="padding: 20px;">
+            <i data-lucide="upload-cloud"></i>
+            <h4>Drop Threat Intel Package Here</h4>
+            <p>or click to browse</p>
+            <small>Accepted: .zip</small>
+            <div class="selected-file" style="margin-bottom: 10px;">
+                Selected:
+                <span id="selectedFileName">None</span>
+            </div>
+            <input type="file" id="packFile" accept=".zip" hidden style="margin-bottom: 10px;">
+        </label>
     <button class="submit-btn" onclick="importPack()">Import Package</button>
     <p id="importResult" style="margin-top:10px;"></p>
 </div>
@@ -65,7 +75,18 @@
     <table><thead><tr><th>Version</th><th>Sources</th><th>Records</th><th>Imported</th></tr></thead>
     <tbody>{% for h in history %}<tr><td>{{ h.Version }}</td><td>{{ h.Sources }}</td><td>{{ h.Record_Count }}</td><td>{{ h.Imported_At[:16] }}</td></tr>{% endfor %}</tbody></table>
 </div>
+<script>
+const packFile = document.getElementById("packFile");
+packFile.addEventListener("change", function () {
+    const fileName = document.getElementById("selectedFileName");
 
+    if (this.files.length) {
+        fileName.textContent = this.files[0].name;
+    } else {
+        fileName.textContent = "None";
+    }
+});
+</script>
 <script>
 function importPack() {
     const file = document.getElementById("packFile").files[0];
