@@ -20,12 +20,14 @@
             </button>
         </div>
         <div class="sidebar-links">
-            <a href="/dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
-            <a href="/upload"><i data-lucide="upload"></i><span>Upload Scan</span></a>
-            <a href="/analyze" class="active-link"><i data-lucide="sparkle"></i><span>Analyze</span></a>
-            <a href="/reports"><i data-lucide="file-text"></i><span>Reports</span></a>
-            <a href="/history"><i data-lucide="history"></i><span>History</span></a>
-            <a href="/settings"><i data-lucide="settings"></i><span>Settings</span></a>
+            <a href="/dashboard" class="{{ 'active-link' if request.path.startswith('/dashboard') else '' }}"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+            <a href="/upload" class="{{ 'active-link' if request.path.startswith('/upload') else '' }}"><i data-lucide="upload"></i><span>Upload Scan</span></a>
+            <a href="/analyze" class="{{ 'active-link' if request.path.startswith('/analyze') else '' }}"><i data-lucide="sparkle"></i><span>Analyze</span></a>
+            <a href="/alerts" class="{{ 'active-link' if request.path.startswith('/alerts') else '' }}"><i data-lucide="alert-triangle"></i><span>Alerts</span></a>
+            <a href="/intel" class="{{ 'active-link' if request.path.startswith('/intel') else '' }}"><i data-lucide="shield-check"></i><span>Threat Intel Manager</span></a>
+            <a href="/reports" class="{{ 'active-link' if request.path.startswith('/reports') else '' }}"><i data-lucide="file-text"></i><span>Reports</span></a>
+            <a href="/history" class="{{ 'active-link' if request.path.startswith('/history') else '' }}"><i data-lucide="history"></i><span>History</span></a>
+            <a href="/settings" class="{{ 'active-link' if request.path.startswith('/settings') else '' }}"><i data-lucide="settings"></i><span>Settings</span></a>
         </div>
         <div class="sidebar-bottom">
             <a href="/logout"><i data-lucide="log-out"></i><span>Logout</span></a>
@@ -72,7 +74,44 @@
                 {% endfor %}
             </div>
         </div>
-
+        {% if selected %}
+        <div class="dashboard-panel" style="margin-bottom:25px;">
+            <div class="panel-title" style="cursor:pointer;" onclick="togglePVReport()">
+                <i data-lucide="shield-check"></i>
+                <span>Parser Verification Report</span>
+                <i data-lucide="chevron-down" id="pvChevron" style="margin-left:auto;"></i>
+            </div>
+            <div id="pvReportBody" style="display:none;padding-top:15px;">Loading...</div>
+        </div>
+        <script>
+        function togglePVReport() {
+            const body = document.getElementById("pvReportBody");
+            const chevron = document.getElementById("pvChevron");
+            const opening = body.style.display === "none";
+            body.style.display = opening ? "block" : "none";
+            chevron.style.transform = opening ? "rotate(180deg)" : "rotate(0deg)";
+            if (opening && !body.dataset.loaded) {
+                fetch(`/analyze/parser_verification?scan_id={{ selected.Scan_ID }}`)
+                    .then(r => r.json())
+                    .then(d => {
+                        if (d.error) { body.innerHTML = `<p style="color:#ff8c00;">${d.error}</p>`; return; }
+                        const flagsHtml = d.risk_flags.length
+                            ? `<ul>${d.risk_flags.map(f => `<li style="color:#ff8c00;">⚠ ${f}</li>`).join("")}</ul>`
+                            : `<p style="color:#04ffab;">✅ No issues detected — parser output is fully trusted.</p>`;
+                        body.innerHTML = `
+                            <div class="overview-grid">
+                                <div class="overview-card"><h3>Confidence</h3><h1>${d.confidence_percentage}%</h1></div>
+                                <div class="overview-card"><h3>Completion</h3><h1>${d.completion_percentage}%</h1></div>
+                                <div class="overview-card"><h3>Hosts Parsed</h3><h1>${d.hosts_parsed}/${d.hosts_detected}</h1></div>
+                                <div class="overview-card"><h3>Duplicates Removed</h3><h1>${d.duplicates_removed}</h1></div>
+                            </div>
+                            ${flagsHtml}`;
+                        body.dataset.loaded = "1";
+                    });
+            }
+        }
+        </script>
+        {% endif %}
         {% if selected %}
         <!-- Scan Meta -->
         <div class="overview-grid" style="margin-bottom:25px;">
@@ -120,6 +159,7 @@
                             <th>CWE</th>
                             <th>Severity</th>
                             <th>Risk %</th>
+                            <th>Confidence</th>
                             <th>Host</th>
                             <th>Port</th>
                             <th>Status</th>
@@ -134,6 +174,10 @@
                             <td>{{ v.CWE or "N/A" }}</td>
                             <td><span class="severity-badge sev-{{ v.Severity | lower }}">{{ v.Severity }}</span></td>
                             <td><span class="risk-pill" data-risk="{{ v.Risk_Score }}">{{ v.Risk_Score }}%</span></td>
+                            <td>
+                                {% set conf = v.confidence_data.score_percent if v.confidence_data else 50 %}
+                                <span class="severity-badge {{ 'sev-critical' if conf < 40 else 'sev-medium' if conf < 70 else 'sev-low' }}">{{ conf }}%</span>
+                            </td>
                             <td>{{ v.Host }}</td>
                             <td>{{ v.Port or "—" }}</td>
                             <td>
@@ -225,7 +269,7 @@
             </div>
             {% endif %}
         </div>
-        <footer>&copy; 2026 VulnIntel • Developed by Prachi Shankar Inamdar. All Rights Reserved.</footer>
+        <footer>&copy; 2026 &bull; Dev: <a style="text-decoration: none;" href="https://github.com/Psi-gh-11" target="_blank">Prachi Shankar Inamdar</a> &bull; Maint: <a style="text-decoration: none;" href="https://bel-india.in/">BEL</a> &bull; All Rights Reserved</footer>
     </div>
 
     <!-- Detail Drawer -->

@@ -36,8 +36,11 @@ from database import (
     add_vulnerability, upsert_vuln_history, update_vuln_risk,
     update_vuln_risk_breakdown, add_enrichment, update_scan_status,
     update_scan_counts, update_scan_stage, get_cve_cache, set_cve_cache,
-    log_activity
+    save_parser_verification, log_activity,
+    lookup_nvd_local, lookup_epss_local, lookup_kev_local, update_vuln_confidence_breakdown
 )
+from services.confidence_engine import score_finding_confidence
+from services.parser_validator import run_verification
 import json, time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -45,10 +48,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 OLLAMA_URL   = os.getenv("OLLAMA_URL", "http://localhost:11434/api/generate")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen1.5:2.5b")
-KEV_JSON_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
-KEV_CACHE    = "kev_cache.json"
-NVD_BASE     = "https://services.nvd.nist.gov/rest/json/cves/2.0"
-EPSS_BASE    = "https://api.first.org/data/v1/epss"
 
 # ── DATA QUALITY ─────────────────────────────────────────────────────────────
 
@@ -145,14 +144,19 @@ def run_enrichment_pipeline(scan_id, user_id, tool, file_path, criticality):
     pipeline_start = time.time()
 
     try:
-        # Step 1 — Parse and filter dataset used for reporting and scoring
         try:
+            # Step 0 — Verify parser input BEFORE trusting the parsed output
+            update_scan_stage(scan_id, "Verifying scan file")
+            verification_report = run_verification(tool, file_path)
+            save_parser_verification(scan_id, verification_report.to_dict())
+            if verification_report.errors:
+                log_activity(user_id, "Parser Verification Warning", f"Scan {scan_id}: {verification_report.errors}")
+            # Step 1 — Parse and filter the dataset used for reporting and scoring
             findings = deduplicate_findings(normalize(tool, file_path))
         except Exception as e:
             update_scan_status(scan_id, "Failed")
             log_activity(user_id, "Scan Failed", f"Parser Error: {e}")
             raise
-
         if not findings:
             update_scan_status(scan_id, "No Findings")
             log_activity(user_id, "Scan Complete", f"Scan {scan_id} — 0 findings")
@@ -194,13 +198,8 @@ def run_enrichment_pipeline(scan_id, user_id, tool, file_path, criticality):
             epss_score = 0.0
             kev_flag = False
             if cve:
-                cached = get_cve_cache(cve)
-                if cached:
-                    nvd_desc, nvd_refs, epss_score = cached["NVD_Desc"] or "", cached["NVD_Refs"] or "", cached["EPSS"] or 0.0
-                else:
-                    nvd_desc, nvd_refs = fetch_nvd(cve)
-                    epss_score = fetch_epss(cve)
-                    set_cve_cache(cve, nvd_desc, nvd_refs, epss_score)
+                nvd_desc, nvd_refs = fetch_nvd(cve)
+                epss_score = fetch_epss(cve)
                 kev_flag = cve in kev_set
 
             risk_score, risk_breakdown = calculate_risk(
@@ -212,10 +211,8 @@ def run_enrichment_pipeline(scan_id, user_id, tool, file_path, criticality):
             update_vuln_risk(vuln_id, risk_score, epss_score)
             update_vuln_risk_breakdown(vuln_id, json.dumps(risk_breakdown))
             ctx = cvss_severity_ctx(finding, nvd_desc)
-
             ctx["epss"] = epss_score
             ctx["kev"] = kev_flag
-
             return vuln_id, cve, ctx
 
         with ThreadPoolExecutor(max_workers=6) as pool:
@@ -348,127 +345,27 @@ def estimate_business_impact(finding):
         return 0.45
     return 0.2
 
-# ── NVD ────────────────────────────────────────────────────────────────────────
+# ── OFFLINE THREAT INTEL LOOKUPS ─────────────────────
 
 def fetch_nvd(cve_id):
-    """
-    Queries the NVD API for description and references.
-    Returns (description_str, references_str).
-    Free tier — no API key needed for low volume.
-    """
-    try:
-        resp = requests.get(
-            NVD_BASE,
-            params={"cveId": cve_id},
-            timeout=10,
-            headers={"User-Agent": "VulnIntel/1.0"}
-        )
-        if resp.status_code != 200:
-            return "", ""
-
-        data = resp.json()
-        vulns = data.get("vulnerabilities", [])
-        if not vulns:
-            return "", ""
-
-        cve_data    = vulns[0]["cve"]
-        descriptions= cve_data.get("descriptions", [])
-        desc_en     = next(
-            (d["value"] for d in descriptions if d["lang"] == "en"), ""
-        )
-        references  = cve_data.get("references", [])
-        refs_str    = " | ".join(r["url"] for r in references[:5])
-
-        return desc_en, refs_str
-
-    except Exception as e:
-        print(f"[NVD] Error for {cve_id}: {e}")
+    if not cve_id:
         return "", ""
-
-# ── EPSS ───────────────────────────────────────────────────────────────────────
+    row = lookup_nvd_local(cve_id)
+    if not row:
+        return "Information unavailable in current Threat Intelligence Pack.", ""
+    return row.get("Description",""), row.get("References_Text","")
 
 def fetch_epss(cve_id):
-    """
-    Queries the official FIRST.org EPSS API and returns a score between 0.0 and 1.0.
-    If no match exists, returns 0.0 so the engine can leave EPSS unavailable.
-    """
     if not cve_id:
         return 0.0
-    try:
-        resp = requests.get(
-            EPSS_BASE,
-            params={"cve": cve_id},
-            timeout=8,
-            headers={"User-Agent": "VulnIntel/1.0"},
-        )
-        if resp.status_code != 200:
-            return 0.0
-
-        data = resp.json()
-        items = data.get("data", [])
-        if not items:
-            return 0.0
-
-        item = items[0]
-        epss = item.get("epss")
-        if epss is None:
-            return 0.0
-        return normalize_epss_value(epss)
-
-    except Exception as e:
-        print(f"[EPSS] Error for {cve_id}: {e}")
-        return 0.0
-
-# ── CISA KEV ───────────────────────────────────────────────────────────────────
+    return normalize_epss_value(lookup_epss_local(cve_id))
 
 def load_kev():
-    """
-    Returns a set of CVE IDs in the CISA KEV catalog.
-    Downloads fresh copy if cache is older than 24 hours.
-    """
-    if _kev_cache_fresh():
-        return _read_kev_cache()
+    conn2 = __import__("database").get_conn()
+    rows = conn2.execute("SELECT CVE FROM KEVLocal").fetchall()
+    conn2.close()
+    return {r["CVE"] for r in rows}
 
-    try:
-        resp = requests.get(KEV_JSON_URL, timeout=15)
-        if resp.status_code != 200:
-            return _read_kev_cache()  # fall back to old cache
-
-        data = resp.json()
-        vulns= data.get("vulnerabilities", [])
-        kev_set = {v["cveID"] for v in vulns}
-
-        with open(KEV_CACHE, "w") as f:
-            json.dump({"fetched_at": datetime.utcnow().isoformat(),
-                       "cves": list(kev_set)}, f)
-
-        print(f"[KEV] Refreshed — {len(kev_set)} entries")
-        return kev_set
-
-    except Exception as e:
-        print(f"[KEV] Download error: {e}")
-        return _read_kev_cache()
-
-def _kev_cache_fresh():
-    if not os.path.exists(KEV_CACHE):
-        return False
-    try:
-        with open(KEV_CACHE) as f:
-            data = json.load(f)
-        fetched = datetime.fromisoformat(data["fetched_at"])
-        return datetime.utcnow() - fetched < timedelta(hours=24)
-    except Exception:
-        return False
-
-def _read_kev_cache():
-    if not os.path.exists(KEV_CACHE):
-        return set()
-    try:
-        with open(KEV_CACHE) as f:
-            data = json.load(f)
-        return set(data.get("cves", []))
-    except Exception:
-        return set()
 
 # ── OLLAMA ─────────────────────────────────────────────────────────────────────
 

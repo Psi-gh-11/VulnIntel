@@ -146,6 +146,41 @@ def init_db():
         Updated_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )""")
 
+    c.execute("""CREATE TABLE IF NOT EXISTS ParserVerification (
+        Verify_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        Scan_ID INTEGER NOT NULL UNIQUE,
+        Report_JSON TEXT,
+        Created_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (Scan_ID) REFERENCES Scans(Scan_ID)
+    )""")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS ThreatIntelPackage (
+        Package_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        Version TEXT, Imported_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        Sources TEXT, Record_Count INTEGER, Checksum TEXT, Active INTEGER DEFAULT 1
+    )""")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS NVDLocal (
+        CVE TEXT PRIMARY KEY, Description TEXT, References_Text TEXT,
+        CVSS REAL, CWE TEXT, Published TEXT
+    )""")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS EPSSLocal (
+        CVE TEXT PRIMARY KEY, EPSS_Score REAL, Percentile REAL, Updated_At TEXT
+    )""")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS KEVLocal (
+        CVE TEXT PRIMARY KEY, Vendor TEXT, Product TEXT, Date_Added TEXT, Notes TEXT
+    )""")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS CWELocal (
+        CWE_ID TEXT PRIMARY KEY, Name TEXT, Description TEXT, Remediation TEXT
+    )""")
+
+    c.execute("""CREATE TABLE IF NOT EXISTS AttackMapping (
+        CWE_ID TEXT, Technique_ID TEXT, Technique_Name TEXT, CAPEC_ID TEXT, CAPEC_Name TEXT
+    )""")
+
     _ensure_column(conn, "Vulnerabilities", "Category", "TEXT DEFAULT 'vulnerability'")
     _ensure_column(conn, "Vulnerabilities", "Confidence", "REAL DEFAULT 0.5")
     _ensure_column(conn, "Vulnerabilities", "Exposure", "REAL DEFAULT 0.5")
@@ -155,6 +190,16 @@ def init_db():
         CVE TEXT PRIMARY KEY, NVD_Desc TEXT, NVD_Refs TEXT,
         EPSS REAL, Cached_At TEXT DEFAULT CURRENT_TIMESTAMP
     )""")
+    _ensure_column(conn, "ThreatIntelPackage", "Package_Name", "TEXT")
+    _ensure_column(conn, "ThreatIntelPackage", "Created_Date", "TEXT")
+    _ensure_column(conn, "ThreatIntelPackage", "Supported_Version", "TEXT")
+    c.execute("""CREATE TABLE IF NOT EXISTS ImportHistory (
+        Import_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        User_ID INTEGER, Package_Name TEXT, Version TEXT,
+        Datasets_Imported TEXT, Records_Imported INTEGER, Records_Skipped INTEGER,
+        Warnings TEXT, Errors TEXT, Imported_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )""")
+    _ensure_column(conn, "Vulnerabilities", "Confidence_Breakdown", "TEXT")
 
     conn.commit()
     conn.close()
@@ -990,4 +1035,91 @@ def save_vuln_note(vuln_id, user_id, note_text):
     conn.execute("""INSERT INTO VulnNotes (Vuln_ID, User_ID, Note_Text) VALUES (?,?,?)
         ON CONFLICT(Vuln_ID) DO UPDATE SET Note_Text=excluded.Note_Text, Updated_At=CURRENT_TIMESTAMP""",
         (vuln_id, user_id, note_text))
+    conn.commit(); conn.close()
+
+def save_parser_verification(scan_id, report_dict):
+    conn = get_conn()
+    conn.execute("""INSERT INTO ParserVerification (Scan_ID, Report_JSON) VALUES (?,?)
+        ON CONFLICT(Scan_ID) DO UPDATE SET Report_JSON=excluded.Report_JSON, Created_At=CURRENT_TIMESTAMP""",
+        (scan_id, __import__("json").dumps(report_dict)))
+    conn.commit(); conn.close()
+
+def get_parser_verification(scan_id):
+    conn = get_conn()
+    row = conn.execute("SELECT Report_JSON FROM ParserVerification WHERE Scan_ID=?", (scan_id,)).fetchone()
+    conn.close()
+    return __import__("json").loads(row["Report_JSON"]) if row else None
+
+def get_active_package():
+    conn = get_conn()
+    row = conn.execute("SELECT * FROM ThreatIntelPackage WHERE Active=1 ORDER BY Imported_At DESC LIMIT 1").fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+def get_package_history():
+    conn = get_conn()
+    rows = conn.execute("SELECT * FROM ThreatIntelPackage ORDER BY Imported_At DESC").fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+def lookup_nvd_local(cve):
+    conn = get_conn()
+    row = conn.execute("SELECT * FROM NVDLocal WHERE CVE=?", (cve,)).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+def lookup_epss_local(cve):
+    conn = get_conn()
+    row = conn.execute("SELECT EPSS_Score FROM EPSSLocal WHERE CVE=?", (cve,)).fetchone()
+    conn.close()
+    return row["EPSS_Score"] if row else 0.0
+
+def lookup_kev_local(cve):
+    conn = get_conn()
+    row = conn.execute("SELECT * FROM KEVLocal WHERE CVE=?", (cve,)).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+def lookup_cwe_local(cwe_id):
+    conn = get_conn()
+    row = conn.execute("SELECT * FROM CWELocal WHERE CWE_ID=?", (cwe_id,)).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+def lookup_attack_mapping(cwe_id):
+    conn = get_conn()
+    rows = conn.execute("SELECT * FROM AttackMapping WHERE CWE_ID=?", (cwe_id,)).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+def log_import_history(user_id, package_name, version, datasets, imported, skipped, warnings, errors):
+    conn = get_conn()
+    conn.execute("""INSERT INTO ImportHistory
+        (User_ID, Package_Name, Version, Datasets_Imported, Records_Imported, Records_Skipped, Warnings, Errors)
+        VALUES (?,?,?,?,?,?,?,?)""",
+        (user_id, package_name, version, ",".join(datasets), imported, skipped,
+         __import__("json").dumps(warnings), __import__("json").dumps(errors)))
+    conn.commit(); conn.close()
+
+def get_import_history(user_id, limit=15):
+    conn = get_conn()
+    rows = conn.execute("SELECT * FROM ImportHistory WHERE User_ID=? ORDER BY Imported_At DESC LIMIT ?", (user_id, limit)).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+def get_intel_stats():
+    conn = get_conn()
+    stats = {
+        "total_cves": conn.execute("SELECT COUNT(*) FROM NVDLocal").fetchone()[0],
+        "total_cwes": conn.execute("SELECT COUNT(*) FROM CWELocal").fetchone()[0],
+        "total_kev": conn.execute("SELECT COUNT(*) FROM KEVLocal").fetchone()[0],
+        "total_epss": conn.execute("SELECT COUNT(*) FROM EPSSLocal").fetchone()[0],
+        "total_attack": conn.execute("SELECT COUNT(*) FROM AttackMapping").fetchone()[0],
+    }
+    conn.close()
+    return stats
+
+def update_vuln_confidence_breakdown(vuln_id, breakdown_json):
+    conn = get_conn()
+    conn.execute("UPDATE Vulnerabilities SET Confidence_Breakdown=? WHERE Vuln_ID=?", (breakdown_json, vuln_id))
     conn.commit(); conn.close()

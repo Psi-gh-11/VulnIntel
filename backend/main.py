@@ -6,7 +6,7 @@ from database import (init_db, add_user, get_user, get_email,
     get_scans_by_user, get_latest_scan, get_scan,
     add_vulnerability, get_vulns_by_scan, get_vuln, update_vuln_status,
     add_enrichment, get_enrichment, get_enrichments_by_scan,
-    update_enrichment_llm, mark_stuck_scans_failed,
+    update_enrichment_llm, mark_stuck_scans_failed, get_parser_verification,
     create_report, get_reports_by_user, count_reports_by_user,
     log_activity, get_recent_logs, get_vuln_note, save_vuln_note,
     get_dashboard_stats, get_trend_data, get_conn)
@@ -481,6 +481,10 @@ def analyze():
                 d["risk_breakdown"] = json.loads(d.get("Risk_Breakdown") or "{}")
             except Exception:
                 d["risk_breakdown"] = {}
+            try:
+                d["confidence_data"] = json.loads(d.get("Confidence_Breakdown") or "{}")
+            except Exception:
+                d["confidence_data"] = {}
             vulns.append(d)
     elif scans:
         # Default to latest scan
@@ -1320,6 +1324,55 @@ def save_note():
     note = request.form.get("note", "")
     save_vuln_note(vuln_id, session["User_ID"], note)
     return jsonify({"success": True})
+
+@app.route("/analyze/parser_verification")
+@login_required
+def parser_verification():
+    scan_id = request.args.get("scan_id")
+    if not scan_id:
+        return jsonify({"error": "scan_id required"}), 400
+    report = get_parser_verification(int(scan_id))
+    return jsonify(report or {"error": "No verification report for this scan."})
+
+from services.threat_intel_service import preview_package, import_package
+from database import get_active_package, get_package_history, get_import_history, get_intel_stats
+
+@app.route("/intel")
+@login_required
+def intel_page():
+    return render_template("intel.html",
+        active=get_active_package(),
+        history=get_import_history(session["User_ID"]),
+        stats=get_intel_stats())
+
+@app.route("/intel/preview", methods=["POST"])
+@login_required
+def intel_preview():
+    file = request.files.get("pack_file")
+    if not file or not file.filename.endswith(".zip"):
+        return jsonify({"error": "Upload a .zip threat intelligence pack."}), 400
+    path = os.path.join(UPLOAD_FOLDER, f"preview_{session['User_ID']}.zip")
+    file.save(path)
+    try:
+        result = preview_package(path)
+        return jsonify({"success": True, **result})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+@app.route("/intel/confirm_import", methods=["POST"])
+@login_required
+def intel_confirm_import():
+    path = os.path.join(UPLOAD_FOLDER, f"preview_{session['User_ID']}.zip")
+    if not os.path.exists(path):
+        return jsonify({"error": "No pending package — re-upload."}), 400
+    try:
+        result = import_package(path, session["User_ID"])
+        log_activity(session["User_ID"], "Threat Intel Imported", f"{result['package_name']} — {result['imported']} records")
+        return jsonify({"success": True, **result})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+    finally:
+        os.remove(path)
 
 # ── ENTRY POINT ────────────────────────────────────────────────────────────────
 

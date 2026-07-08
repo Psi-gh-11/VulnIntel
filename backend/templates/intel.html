@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VulnIntel - Settings</title>
+    <link rel="stylesheet" href="./static/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+<div class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+        <div class="logo">
+            <i class="brand-icon" data-lucide="bug-play"></i>
+            <span>VulnIntel</span>
+        </div>
+        <button class="toggle-btn" onclick="toggleSidebar()">
+            <i data-lucide="panel-left-close"></i>
+        </button>
+    </div>
+    <div class="sidebar-links">
+        <a href="/dashboard" class="{{ 'active-link' if request.path.startswith('/dashboard') else '' }}"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+        <a href="/upload" class="{{ 'active-link' if request.path.startswith('/upload') else '' }}"><i data-lucide="upload"></i><span>Upload Scan</span></a>
+        <a href="/analyze" class="{{ 'active-link' if request.path.startswith('/analyze') else '' }}"><i data-lucide="sparkle"></i><span>Analyze</span></a>
+        <a href="/alerts" class="{{ 'active-link' if request.path.startswith('/alerts') else '' }}"><i data-lucide="alert-triangle"></i><span>Alerts</span></a>
+        <a href="/intel" class="{{ 'active-link' if request.path.startswith('/intel') else '' }}"><i data-lucide="shield-check"></i><span>Threat Intel Manager</span></a>
+        <a href="/reports" class="{{ 'active-link' if request.path.startswith('/reports') else '' }}"><i data-lucide="file-text"></i><span>Reports</span></a>
+        <a href="/history" class="{{ 'active-link' if request.path.startswith('/history') else '' }}"><i data-lucide="history"></i><span>History</span></a>
+        <a href="/settings" class="{{ 'active-link' if request.path.startswith('/settings') else '' }}"><i data-lucide="settings"></i><span>Settings</span></a>
+    </div>
+    <div class="sidebar-bottom">
+        <a href="/logout"><i data-lucide="log-out"></i><span>Logout</span></a>
+    </div>
+</div>
+
+<div class="main-content">
+    <nav class="dashboard-navbar">
+        <button class="mobile-toggle" onclick="toggleSidebar()"><i data-lucide="menu"></i></button>
+        <div><h2>Settings</h2><p>Account, security, and system configuration</p></div>
+    </nav>
+<div class="dashboard-panel">
+    <div class="panel-title"><i data-lucide="shield-check"></i><span>Active Threat Intelligence Package</span></div>
+    {% if active %}
+    <div class="overview-grid">
+        <div class="overview-card"><h3>Version</h3><h1 style="font-size:0.9rem;">{{ active.Version }}</h1></div>
+        <div class="overview-card"><h3>Imported</h3><h1 style="font-size:0.8rem;">{{ active.Imported_At[:10] }}</h1></div>
+        <div class="overview-card"><h3>Sources</h3><h1 style="font-size:0.8rem;">{{ active.Sources }}</h1></div>
+        <div class="overview-card"><h3>Records</h3><h1>{{ active.Record_Count }}</h1></div>
+    </div>
+    <p style="margin-top:10px;color:rgba(41,223,255,0.6);">Checksum: {{ active.Checksum }}</p>
+    {% else %}
+    <p style="color:#ff8c00;">No threat intelligence package loaded — enrichment will return empty CVSS/EPSS/KEV data until you import one.</p>
+    {% endif %}
+</div>
+
+<div class="dashboard-panel" style="margin-top:20px;">
+    <div class="panel-title"><i data-lucide="upload"></i><span>Import New Package</span></div>
+    <input type="text" id="packVersion" placeholder="Version label e.g. 2026-07" style="margin-bottom:10px;width:100%;">
+    <input type="file" id="packFile" accept=".zip" style="margin-bottom:10px;">
+    <button class="submit-btn" onclick="importPack()">Import Package</button>
+    <p id="importResult" style="margin-top:10px;"></p>
+</div>
+
+<div class="dashboard-panel" style="margin-top:20px;">
+    <div class="panel-title"><i data-lucide="history"></i><span>Import History</span></div>
+    <table><thead><tr><th>Version</th><th>Sources</th><th>Records</th><th>Imported</th></tr></thead>
+    <tbody>{% for h in history %}<tr><td>{{ h.Version }}</td><td>{{ h.Sources }}</td><td>{{ h.Record_Count }}</td><td>{{ h.Imported_At[:16] }}</td></tr>{% endfor %}</tbody></table>
+</div>
+
+<script>
+function importPack() {
+    const file = document.getElementById("packFile").files[0];
+    const version = document.getElementById("packVersion").value || "Unlabeled";
+    if (!file) { alert("Choose a .zip pack file."); return; }
+    const fd = new FormData();
+    fd.append("pack_file", file);
+    fd.append("version", version);
+    fetch("/intel/import", { method: "POST", body: fd })
+        .then(r => r.json())
+        .then(d => {
+            document.getElementById("importResult").textContent = d.success
+                ? `✅ Imported ${d.records} records from ${d.sources.join(", ")}.`
+                : `⚠ ${d.error}`;
+            if (d.success) setTimeout(() => location.reload(), 1500);
+        });
+}
+</script>
+<script src="./static/script.js"></script>
+<script>lucide.createIcons();</script>
+</body>
+</html>

@@ -43,7 +43,17 @@ function openDetail(vulnId) {
                 <strong style="color:${riskColor}">${risk}%</strong>
             </div>
         </div>
-
+        <h4>Parser Confidence</h4>
+        <div class="drawer-score-row">
+            <div class="drawer-score-box">
+                <span>Score</span>
+                <strong style="color:${(vuln.confidence_data && vuln.confidence_data.score_percent >= 70) ? '#04ffab' : (vuln.confidence_data && vuln.confidence_data.score_percent >= 40) ? '#ffb300' : '#ff4444'}">
+                    ${vuln.confidence_data ? vuln.confidence_data.score_percent : "N/A"}%
+                </strong>
+            </div>
+            <div class="drawer-score-box"><span>Level</span><strong>${vuln.confidence_data ? vuln.confidence_data.level : "N/A"}</strong></div>
+        </div>
+        <p style="color:#29dfff;font-family:monospace;font-size:0.65rem;margin:8px 0;">${vuln.confidence_data ? vuln.confidence_data.explanation : ""}</p>
         <h4>Risk Breakdown</h4>
 
         <div class="drawer-score-row">
