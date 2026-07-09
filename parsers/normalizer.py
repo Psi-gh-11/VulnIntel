@@ -12,27 +12,17 @@ If you add a new parser, make it output this same structure.
 
 import re
 
-from parsers.nmap_parser import parse_nmap
-from parsers.zap_parser  import parse_zap
-from parsers.burp_parser import parse_burp
+from parsers.plugin_registry import get_plugin_by_tool, PARSER_PLUGINS
 
-SUPPORTED_TOOLS = ("nmap", "zap", "burp")
+SUPPORTED_TOOLS = tuple(p.tool_name for p in PARSER_PLUGINS)
 
 
 def normalize(tool, file_path):
     """
-    Route to the correct parser, return normalized findings list.
-    Raises ValueError on unsupported tool.
+    Route to the correct parser plugin, return normalized findings list.
     """
-    if tool == "nmap":
-        raw = parse_nmap(file_path)
-    elif tool == "zap":
-        raw = parse_zap(file_path)
-    elif tool == "burp":
-        raw = parse_burp(file_path)
-    else:
-        raise ValueError(f"Unsupported tool: {tool}. "
-                         f"Must be one of {SUPPORTED_TOOLS}")
+    plugin = get_plugin_by_tool(tool)
+    raw = plugin.parse(file_path)
 
     clean = []
     seen = set()

@@ -7,9 +7,9 @@ from database import (init_db, add_user, get_user, get_email,
     add_vulnerability, get_vulns_by_scan, get_vuln, update_vuln_status,
     add_enrichment, get_enrichment, get_enrichments_by_scan,
     update_enrichment_llm, mark_stuck_scans_failed, get_parser_verification,
-    create_report, get_reports_by_user, count_reports_by_user,
+    create_report, get_reports_by_user, count_reports_by_user, compare_scans,
     log_activity, get_recent_logs, get_vuln_note, save_vuln_note,
-    get_dashboard_stats, get_trend_data, get_conn)
+    get_dashboard_stats, get_trend_data, get_conn, save_scan_comparison, get_posture_trend)
 from email_service import (generate_otp, send_email, otp_email, password_changed_email, 
     monthly_report_email)
 from file_validator import validate_upload
@@ -940,6 +940,33 @@ def confirm_delete_all():
     return jsonify({"success": True})
  
 
+@app.route("/scan/verify/<int:scan_id>", methods=["POST"])
+@login_required
+def verify_scan(scan_id):
+    uid = session["User_ID"]
+    scan = get_scan(scan_id)
+    if not scan or scan["User_ID"] != uid:
+        return jsonify({"error": "Scan not found."}), 404
+
+    prior_scans = [s for s in get_scans_by_user(uid)
+                   if s["Target"] == scan["Target"] and s["Scan_ID"] != scan_id
+                   and s["Scanned_At"] < scan["Scanned_At"]]
+    if not prior_scans:
+        return jsonify({"error": "No previous scan for this target to compare against."}), 404
+
+    previous_scan = sorted(prior_scans, key=lambda s: s["Scanned_At"])[-1]
+    result = compare_scans(scan_id, previous_scan["Scan_ID"])
+    result["compared_to_scan_id"] = previous_scan["Scan_ID"]
+
+    save_scan_comparison(uid, scan_id, previous_scan["Scan_ID"], len(result["fixed"]), len(result["new"]), result["risk_delta"])
+    log_activity(uid, "Scan Verified", f"Scan {scan_id} vs {previous_scan['Scan_ID']}")
+    return jsonify(result)
+
+@app.route("/dashboard/posture_trend")
+@login_required
+def posture_trend():
+    return jsonify({"trend": get_posture_trend(session["User_ID"])})
+
 @app.route("/scan/attack_graph/<int:scan_id>")
 @login_required
 def attack_graph(scan_id):
@@ -1382,6 +1409,75 @@ def scan_completeness_route():
         return jsonify({"error": "scan_id required"}), 400
     report = get_scan_completeness(int(scan_id))
     return jsonify(report or {"error": "No completeness report for this scan."})
+
+from services.correlation_engine import build_host_profiles, deduplicate_cross_scanner
+
+@app.route("/analyze/correlation")
+@login_required
+def correlation_view():
+    scan_id = request.args.get("scan_id")
+    if not scan_id:
+        return jsonify({"error": "scan_id required"}), 400
+    profiles = build_host_profiles(int(scan_id))
+    return jsonify({"profiles": profiles})
+
+@app.route("/analyze/deduplicate", methods=["POST"])
+@login_required
+def deduplicate_route():
+    scan_id = request.form.get("scan_id")
+    if not scan_id:
+        return jsonify({"error": "scan_id required"}), 400
+    count = deduplicate_cross_scanner(int(scan_id))
+    log_activity(session["User_ID"], "Cross-Scanner Dedup", f"Scan {scan_id}: {count} duplicates flagged")
+    return jsonify({"success": True, "duplicates_flagged": count})
+
+from services.root_cause_engine import cluster_by_root_cause
+
+@app.route("/analyze/root_causes")
+@login_required
+def root_causes_route():
+    scan_id = request.args.get("scan_id")
+    if not scan_id:
+        return jsonify({"error": "scan_id required"}), 400
+    clusters = cluster_by_root_cause(int(scan_id))
+    return jsonify({"clusters": clusters})
+
+from services.asset_engine import get_all_assets, get_asset_detail
+
+@app.route("/assets")
+@login_required
+def assets_page():
+    uid = session["User_ID"]
+    assets = get_all_assets(uid)
+    return render_template("assets.html", assets=assets)
+
+@app.route("/assets/detail")
+@login_required
+def asset_detail_route():
+    host = request.args.get("host")
+    if not host:
+        return jsonify({"error": "host required"}), 400
+    detail = get_asset_detail(session["User_ID"], host)
+    return jsonify(detail)
+
+from services.remediation_engine import estimate_fix_impact, rank_all_fixes
+
+@app.route("/analyze/fix_impact")
+@login_required
+def fix_impact_route():
+    scan_id = request.args.get("scan_id")
+    cause_id = request.args.get("cause_id")
+    if not scan_id or not cause_id:
+        return jsonify({"error": "scan_id and cause_id required"}), 400
+    return jsonify(estimate_fix_impact(int(scan_id), cause_id=cause_id))
+
+@app.route("/analyze/fix_ranking")
+@login_required
+def fix_ranking_route():
+    scan_id = request.args.get("scan_id")
+    if not scan_id:
+        return jsonify({"error": "scan_id required"}), 400
+    return jsonify({"ranking": rank_all_fixes(int(scan_id))})
 
 # ── ENTRY POINT ────────────────────────────────────────────────────────────────
 

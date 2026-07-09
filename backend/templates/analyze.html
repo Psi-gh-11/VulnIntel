@@ -23,6 +23,7 @@
             <a href="/analyze" class="{{ 'active-link' if request.path.startswith('/analyze') else '' }}"><i data-lucide="sparkle"></i><span>Analyze</span></a>
             <a href="/alerts" class="{{ 'active-link' if request.path.startswith('/alerts') else '' }}"><i data-lucide="alert-triangle"></i><span>Alerts</span></a>
             <a href="/intel" class="{{ 'active-link' if request.path.startswith('/intel') else '' }}"><i data-lucide="shield-check"></i><span>Threat Intel Manager</span></a>
+            <a href="/assets" class="{{ 'active-link' if request.path.startswith('/assets') else '' }}"><i data-lucide="server"></i><span>Asset Explorer</span></a>
             <a href="/reports" class="{{ 'active-link' if request.path.startswith('/reports') else '' }}"><i data-lucide="file-text"></i><span>Reports</span></a>
             <a href="/history" class="{{ 'active-link' if request.path.startswith('/history') else '' }}"><i data-lucide="history"></i><span>History</span></a>
             <a href="/settings" class="{{ 'active-link' if request.path.startswith('/settings') else '' }}"><i data-lucide="settings"></i><span>Settings</span></a>
@@ -60,6 +61,9 @@
                 <i data-lucide="layers"></i>
                 <span>Select Scan</span>
             </div>
+            <button class="icon-btn" style="margin-left:auto;" onclick="compareToPrevious()">
+                <i data-lucide="git-compare"></i> Compare to Previous
+            </button>
             <div class="scan-selector-row">
                 {% for scan in scans %}
                 <a href="/analyze?scan_id={{ scan.Scan_ID }}"
@@ -72,6 +76,26 @@
                 {% endfor %}
             </div>
         </div>
+        <div id="compareResultBox" style="display:none;margin-bottom:25px;" class="dashboard-panel"></div>
+        <script>
+        function compareToPrevious() {
+            fetch(`/scan/verify/{{ selected.Scan_ID if selected else 0 }}`, { method: "POST" })
+                .then(r => r.json())
+                .then(d => {
+                    const box = document.getElementById("compareResultBox");
+                    box.style.display = "block";
+                    if (d.error) { box.innerHTML = `<p style="color:#ff8c00;">${d.error}</p>`; return; }
+                    const deltaColor = d.risk_delta < 0 ? "#04ffab" : d.risk_delta > 0 ? "#ff4444" : "#29dfff";
+                    box.innerHTML = `
+                        <div class="panel-title"><i data-lucide="git-compare"></i><span>Comparison vs Scan #${d.compared_to_scan_id}</span></div>
+                        <div class="overview-grid">
+                            <div class="overview-card"><h3>✅ Fixed</h3><h1 style="color:#04ffab;">${d.fixed.length}</h1></div>
+                            <div class="overview-card"><h3>🆕 New</h3><h1 style="color:#ff8c00;">${d.new.length}</h1></div>
+                            <div class="overview-card"><h3>Risk Trend</h3><h1 style="color:${deltaColor};">${d.risk_delta > 0 ? '+' : ''}${d.risk_delta.toFixed(1)}</h1></div>
+                        </div>`;
+                });
+        }
+        </script>
         {% if selected %}
         <div class="dashboard-panel" style="margin-bottom:25px;">
             <div class="panel-title" style="cursor:pointer;" onclick="togglePVReport()">
@@ -89,6 +113,112 @@
             </div>
             <div id="scReportBody" style="display:none;padding-top:15px;">Loading...</div>
         </div>
+        <div class="dashboard-panel" style="margin-bottom:25px;">
+            <div class="panel-title" style="cursor:pointer;" onclick="toggleCorrelation()">
+                <i data-lucide="link"></i>
+                <span>Correlated Host Profiles</span>
+                <button class="icon-btn" style="margin-left:auto;" onclick="event.stopPropagation();runDedup()">Flag Cross-Scanner Duplicates</button>
+                <i data-lucide="chevron-down" id="corrChevron"></i>
+            </div>
+            <div id="corrReportBody" style="display:none;padding-top:15px;">Loading...</div>
+        </div>
+        <div class="dashboard-panel" style="margin-bottom:25px;">
+            <div class="panel-title" style="cursor:pointer;" onclick="toggleRootCause()">
+                <i data-lucide="target"></i>
+                <span>Root Cause Dashboard</span>
+                <i data-lucide="chevron-down" id="rcChevron" style="margin-left:auto;"></i>
+            </div>
+            <div id="rcReportBody" style="display:none;padding-top:15px;">Loading...</div>
+        </div>
+        <script>
+        function toggleRootCause() {
+            const body = document.getElementById("rcReportBody");
+            const chevron = document.getElementById("rcChevron");
+            const opening = body.style.display === "none";
+            body.style.display = opening ? "block" : "none";
+            chevron.style.transform = opening ? "rotate(180deg)" : "rotate(0deg)";
+            if (opening && !body.dataset.loaded) {
+                fetch(`/analyze/root_causes?scan_id={{ selected.Scan_ID }}`)
+                    .then(r => r.json())
+                    .then(d => {
+                        if (!d.clusters || !d.clusters.length) { body.innerHTML = "<p>No active findings to cluster.</p>"; return; }
+                        body.innerHTML = d.clusters.map(c => `
+                            <div class="finding-card" style="margin-bottom:15px;padding:15px;background:#0B1020;border:1px solid rgba(4,255,171,0.2);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;">
+                                    <h4 style="color:#04ffab;">${c.label}</h4>
+                                    <button class="icon-btn" onclick="showFixImpact('${c.cause_id}')">Simulate Fix</button>
+                                </div>
+                                <button class="icon-btn" onclick="loadFixRanking()">Show Fix Priority Ranking</button>
+                                <div id="fixRankingBody" style="display:none;margin-top:15px;"></div>
+                                <p style="color:#29dfff;font-size:0.65rem;margin-top:8px;">
+                                    ${c.count} finding(s) across ${c.affected_hosts.length} host(s) | Avg Risk: ${c.avg_risk}%
+                                </p>
+                                <p style="color:#29dfff;font-size:0.65rem;">Affected: ${c.affected_products.join(", ") || c.affected_hosts.join(", ")}</p>
+                                <div id="impact-${c.cause_id}" style="display:none;margin-top:10px;padding:10px;background:rgba(4,255,171,0.05);border-left:3px solid #04ffab;"></div>
+                            </div>`).join("");
+                        body.dataset.loaded = "1";
+                    });
+            }
+        }
+        </script>
+        <script>
+            function loadFixRanking() {
+                const box = document.getElementById("fixRankingBody");
+                if (box.style.display === "block") { box.style.display = "none"; return; }
+                fetch(`/analyze/fix_ranking?scan_id={{ selected.Scan_ID }}`)
+                    .then(r => r.json())
+                    .then(d => {
+                        box.innerHTML = d.ranking.map((r, i) => `
+                            <div class="score-row"><span>#${i+1} ${r.label}</span><strong style="color:#04ffab;">−${r.risk_reduction_percent}% risk</strong></div>`).join("");
+                        box.style.display = "block";
+                });
+            }
+        </script>
+        <script>
+        function toggleCorrelation() {
+            const body = document.getElementById("corrReportBody");
+            const chevron = document.getElementById("corrChevron");
+            const opening = body.style.display === "none";
+            body.style.display = opening ? "block" : "none";
+            chevron.style.transform = opening ? "rotate(180deg)" : "rotate(0deg)";
+            if (opening) loadCorrelation();
+        }
+        function loadCorrelation() {
+            fetch(`/analyze/correlation?scan_id={{ selected.Scan_ID }}`)
+                .then(r => r.json())
+                .then(d => {
+                    if (!d.profiles || !d.profiles.length) { document.getElementById("corrReportBody").innerHTML = "<p>No hosts to correlate.</p>"; return; }
+                    document.getElementById("corrReportBody").innerHTML = d.profiles.map(p => `
+                        <div class="finding-card" style="margin-bottom:15px;padding:15px;background:#0B1020;border:1px solid rgba(4,255,171,0.2);">
+                            <h4 style="color:#04ffab;">${p.host}</h4>
+                            <p style="color:#29dfff;font-size:0.65rem;">Max Risk: ${p.max_risk}% | Findings: ${p.total_findings} | Critical: ${p.critical_count} | High: ${p.high_count}</p>
+                            <p style="color:#29dfff;font-size:0.65rem;">Products: ${Object.keys(p.products).join(", ") || "none identified"}</p>
+                            <p style="color:#29dfff;font-size:0.65rem;">CVEs: ${p.cves.join(", ") || "none"}</p>
+                        </div>`).join("");
+                });
+        }
+        function runDedup() {
+            fetch("/analyze/deduplicate", { method: "POST", headers: {"Content-Type":"application/x-www-form-urlencoded"}, body: `scan_id={{ selected.Scan_ID }}` })
+                .then(r => r.json())
+                .then(d => { alert(`${d.duplicates_flagged} cross-scanner duplicate(s) flagged.`); loadCorrelation(); });
+        }
+        </script>
+        <script>
+        function showFixImpact(causeId) {
+            const box = document.getElementById(`impact-${causeId}`);
+            if (box.style.display === "block") { box.style.display = "none"; return; }
+            fetch(`/analyze/fix_impact?scan_id={{ selected.Scan_ID }}&cause_id=${causeId}`)
+                .then(r => r.json())
+                .then(d => {
+                    if (d.error) { box.innerHTML = `<p style="color:#ff8c00;">${d.error}</p>`; box.style.display = "block"; return; }
+                    box.innerHTML = `
+                        <p style="color:#04ffab;">Fixing this resolves ${d.findings_resolved} finding(s), eliminates ${d.critical_eliminated} Critical(s).</p>
+                        <p style="color:#29dfff;">Risk: ${d.risk_before}% → ${d.risk_after_estimate}% (−${d.risk_reduction_percent}%)</p>
+                        <p style="color:#29dfff;">Hosts improved: ${d.hosts_improved.join(", ")} | Estimated effort: ${d.estimated_effort}</p>`;
+                    box.style.display = "block";
+            });
+        }
+        </script>
         <script>
         function toggleSCReport() {
             const body = document.getElementById("scReportBody");

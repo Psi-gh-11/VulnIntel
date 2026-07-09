@@ -23,6 +23,7 @@
             <a href="/analyze" class="{{ 'active-link' if request.path.startswith('/analyze') else '' }}"><i data-lucide="sparkle"></i><span>Analyze</span></a>
             <a href="/alerts" class="{{ 'active-link' if request.path.startswith('/alerts') else '' }}"><i data-lucide="alert-triangle"></i><span>Alerts</span></a>
             <a href="/intel" class="{{ 'active-link' if request.path.startswith('/intel') else '' }}"><i data-lucide="shield-check"></i><span>Threat Intel Manager</span></a>
+            <a href="/assets" class="{{ 'active-link' if request.path.startswith('/assets') else '' }}"><i data-lucide="server"></i><span>Asset Explorer</span></a>
             <a href="/reports" class="{{ 'active-link' if request.path.startswith('/reports') else '' }}"><i data-lucide="file-text"></i><span>Reports</span></a>
             <a href="/history" class="{{ 'active-link' if request.path.startswith('/history') else '' }}"><i data-lucide="history"></i><span>History</span></a>
             <a href="/settings" class="{{ 'active-link' if request.path.startswith('/settings') else '' }}"><i data-lucide="settings"></i><span>Settings</span></a>
@@ -138,6 +139,21 @@
                     <canvas id="severityChart"></canvas>
             </div>
         </section>
+        <div class="dashboard-panel" id="postureTrendPanel" style="margin-bottom:25px;">
+            <div class="panel-title"><i data-lucide="trending-up"></i><span>Security Posture Trend</span></div>
+            <div id="postureTrendBody">Loading...</div>
+        </div>
+        <script>
+            fetch("/dashboard/posture_trend").then(r => r.json()).then(d => {
+                const body = document.getElementById("postureTrendBody");
+                if (!d.trend.length) { body.innerHTML = "<p>Run a comparison on the Analyze page to start tracking posture over time.</p>"; return; }
+                body.innerHTML = d.trend.map(t => `
+                    <div class="score-row">
+                        <span>${t.Compared_At.slice(0,10)}</span>
+                        <strong style="color:${t.Risk_Delta < 0 ? '#04ffab' : '#ff4444'}">✅ ${t.Fixed_Count} fixed | 🆕 ${t.New_Count} new | Δ${t.Risk_Delta.toFixed(1)}</strong>
+                    </div>`).join("");
+            });
+        </script>
         <section class="dashboard-row">
             <div class="dashboard-panel">
                 <div class="panel-title">

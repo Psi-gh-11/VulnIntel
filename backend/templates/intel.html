@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VulnIntel - Settings</title>
+    <title>VulnIntel - Threat Intelligence Manager</title>
     <link rel="stylesheet" href="./static/css/styles.css">
 </head>
 <body>
@@ -23,6 +23,7 @@
         <a href="/analyze" class="{{ 'active-link' if request.path.startswith('/analyze') else '' }}"><i data-lucide="sparkle"></i><span>Analyze</span></a>
         <a href="/alerts" class="{{ 'active-link' if request.path.startswith('/alerts') else '' }}"><i data-lucide="alert-triangle"></i><span>Alerts</span></a>
         <a href="/intel" class="{{ 'active-link' if request.path.startswith('/intel') else '' }}"><i data-lucide="shield-check"></i><span>Threat Intel Manager</span></a>
+        <a href="/assets" class="{{ 'active-link' if request.path.startswith('/assets') else '' }}"><i data-lucide="server"></i><span>Asset Explorer</span></a>
         <a href="/reports" class="{{ 'active-link' if request.path.startswith('/reports') else '' }}"><i data-lucide="file-text"></i><span>Reports</span></a>
         <a href="/history" class="{{ 'active-link' if request.path.startswith('/history') else '' }}"><i data-lucide="history"></i><span>History</span></a>
         <a href="/settings" class="{{ 'active-link' if request.path.startswith('/settings') else '' }}"><i data-lucide="settings"></i><span>Settings</span></a>
@@ -99,8 +100,9 @@ function importPack() {
         .then(r => r.json())
         .then(d => {
             document.getElementById("importResult").textContent = d.success
-                ? `✅ Imported ${d.records} records from ${d.sources.join(", ")}.`
+                ? `<i data-lucide='tick'></i> Imported ${d.records} records from ${d.sources.join(", ")}.`
                 : `⚠ ${d.error}`;
+                lucide.createIcons();
             if (d.success) setTimeout(() => location.reload(), 1500);
         });
 }

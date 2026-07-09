@@ -189,6 +189,13 @@ def init_db():
         FOREIGN KEY (Scan_ID) REFERENCES Scans(Scan_ID)
     )""")
 
+    c.execute("""CREATE TABLE IF NOT EXISTS ScanComparisons (
+        Comparison_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        User_ID INTEGER, Current_Scan_ID INTEGER, Previous_Scan_ID INTEGER,
+        Fixed_Count INTEGER, New_Count INTEGER, Risk_Delta REAL,
+        Compared_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )""")
+
     _ensure_column(conn, "Vulnerabilities", "Category", "TEXT DEFAULT 'vulnerability'")
     _ensure_column(conn, "Vulnerabilities", "Confidence", "REAL DEFAULT 0.5")
     _ensure_column(conn, "Vulnerabilities", "Exposure", "REAL DEFAULT 0.5")
@@ -1150,3 +1157,18 @@ def get_scan_completeness(scan_id):
     row = conn.execute("SELECT Report_JSON FROM ScanCompleteness WHERE Scan_ID=?", (scan_id,)).fetchone()
     conn.close()
     return __import__("json").loads(row["Report_JSON"]) if row else None
+
+def save_scan_comparison(user_id, current_id, previous_id, fixed_count, new_count, risk_delta):
+    conn = get_conn()
+    conn.execute("""INSERT INTO ScanComparisons
+        (User_ID, Current_Scan_ID, Previous_Scan_ID, Fixed_Count, New_Count, Risk_Delta)
+        VALUES (?,?,?,?,?,?)""", (user_id, current_id, previous_id, fixed_count, new_count, risk_delta))
+    conn.commit(); conn.close()
+
+def get_posture_trend(user_id, limit=10):
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT * FROM ScanComparisons WHERE User_ID=? ORDER BY Compared_At ASC LIMIT ?", (user_id, limit)
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
