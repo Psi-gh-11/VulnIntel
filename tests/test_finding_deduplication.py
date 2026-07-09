@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "backend")))
 
 from parsers.normalizer import normalize
-from enrichment import calculate_risk, deduplicate_findings
+from backend.enrichment import calculate_risk, deduplicate_findings
 
 
 class FindingDeduplicationTests(unittest.TestCase):

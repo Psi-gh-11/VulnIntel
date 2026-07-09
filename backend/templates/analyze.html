@@ -89,10 +89,11 @@
                     box.innerHTML = `
                         <div class="panel-title"><i data-lucide="git-compare"></i><span>Comparison vs Scan #${d.compared_to_scan_id}</span></div>
                         <div class="overview-grid">
-                            <div class="overview-card"><h3>✅ Fixed</h3><h1 style="color:#04ffab;">${d.fixed.length}</h1></div>
-                            <div class="overview-card"><h3>🆕 New</h3><h1 style="color:#ff8c00;">${d.new.length}</h1></div>
+                            <div class="overview-card"><h3><i data-lucide='tick'></i> Fixed</h3><h1 style="color:#04ffab;">${d.fixed.length}</h1></div>
+                            <div class="overview-card"><h3><i data-lucide='new'></i> New</h3><h1 style="color:#ff8c00;">${d.new.length}</h1></div>
                             <div class="overview-card"><h3>Risk Trend</h3><h1 style="color:${deltaColor};">${d.risk_delta > 0 ? '+' : ''}${d.risk_delta.toFixed(1)}</h1></div>
                         </div>`;
+                        lucide.createIcons();
                 });
         }
         </script>
@@ -447,9 +448,7 @@
     <script>
         const vulns = {{ vulns | tojson if vulns else "[]" | safe }};
         const analyzeScanId = {{ selected.Scan_ID if selected else 'null' }};
-
         function fillAnalyzePrompt(t) { document.getElementById("analyzeChatInput").value = t; }
-
         async function sendAnalyzeChat() {
             const input = document.getElementById("analyzeChatInput");
             const msg = input.value.trim();
@@ -494,7 +493,7 @@
             win.scrollTop = win.scrollHeight;
         }
     </script>
-    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <script src="{{ url_for('static', filename='js/vis-network.min.js') }}"></script>
     <script>
     function loadAttackGraph() {
         if (!analyzeScanId) return;
