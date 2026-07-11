@@ -2682,3 +2682,19 @@ select {
 ::-webkit-scrollbar-thumb:hover {
     background: #29dfff;
 }
+.score-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(4,255,171,.15);
+    font-family: monospace;
+}
+
+.score-row span {
+    color: #29dfff;   /* Same blue text as Analyze page */
+}
+
+.score-row strong {
+    color: #04ffab;   /* Same green highlight as Analyze page */
+}

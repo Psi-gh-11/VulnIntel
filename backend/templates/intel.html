@@ -91,20 +91,51 @@ packFile.addEventListener("change", function () {
 <script>
 function importPack() {
     const file = document.getElementById("packFile").files[0];
-    const version = document.getElementById("packVersion").value || "Unlabeled";
-    if (!file) { alert("Choose a .zip pack file."); return; }
+
+    if (!file) {
+        alert("Choose a .zip pack.");
+        return;
+    }
+
     const fd = new FormData();
     fd.append("pack_file", file);
-    fd.append("version", version);
-    fetch("/intel/import", { method: "POST", body: fd })
-        .then(r => r.json())
-        .then(d => {
-            document.getElementById("importResult").textContent = d.success
-                ? `<i data-lucide='tick'></i> Imported ${d.records} records from ${d.sources.join(", ")}.`
-                : `⚠ ${d.error}`;
-                lucide.createIcons();
-            if (d.success) setTimeout(() => location.reload(), 1500);
+
+    fetch("/intel/preview", {
+        method: "POST",
+        body: fd
+    })
+    .then(r => r.json())
+    .then(d => {
+
+        if (!d.success) {
+            document.getElementById("importResult").textContent = d.error;
+            throw new Error("Preview failed");
+        }
+
+        // Automatically confirm import
+        return fetch("/intel/confirm_import", {
+            method: "POST"
         });
+
+    })
+    .then(r => r.json())
+    .then(d => {
+
+        document.getElementById("importResult").textContent =
+            d.success
+                ? `Imported ${d.imported} records from ${d.sources.join(", ")}.`
+                : d.error;
+
+        if (d.success) {
+            setTimeout(() => {
+                window.location.reload();
+            }, 1000);
+        }
+
+    })
+    .catch(err => {
+        console.error(err);
+    });
 }
 </script>
 <script src="./static/js/script.js"></script>

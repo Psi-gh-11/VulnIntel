@@ -32,47 +32,50 @@
         <a href="/logout"><i data-lucide="log-out"></i><span>Logout</span></a>
     </div>
 </div>
-<nav class="dashboard-navbar">
-    <button class="mobile-toggle" onclick="toggleSidebar()"><i data-lucide="menu"></i></button>
-    <div><h2>Asset Explorer</h2><p>Vulnerabilities grouped by host, not scan</p></div>
-</nav>
 
-{% if not assets %}
-<div class="empty-state">
-    <i data-lucide="server"></i>
-    <h3>No Assets Found</h3>
-    <p>Upload a scan to populate asset profiles.</p>
-</div>
-{% else %}
-<div class="overview-grid" style="margin-bottom:25px;">
-    <div class="overview-card"><h3>Total Assets</h3><h1>{{ assets|length }}</h1></div>
-    <div class="overview-card"><h3>Critical Health</h3><h1>{{ assets | selectattr("health_label","equalto","Critical") | list | length }}</h1></div>
-    <div class="overview-card"><h3>Good Health</h3><h1>{{ assets | selectattr("health_label","equalto","Good") | list | length }}</h1></div>
-</div>
+<div class="main-content">
+    <nav class="dashboard-navbar">
+        <button class="mobile-toggle" onclick="toggleSidebar()"><i data-lucide="menu"></i></button>
+        <div><h2>Asset Explorer</h2><p>Vulnerabilities grouped by host, not scan</p></div>
+    </nav>
 
-<div class="dashboard-panel">
-    <div class="panel-title"><i data-lucide="server"></i><span>Assets</span></div>
-    <div class="table-wrapper">
-        <table>
-            <thead><tr><th>Host</th><th>Health</th><th>Findings</th><th>Critical</th><th>High</th><th>Products</th><th>Scans</th><th>Actions</th></tr></thead>
-            <tbody>
-            {% for a in assets %}
-                <tr>
-                    <td>{{ a.host }}</td>
-                    <td><span class="severity-badge sev-{{ 'critical' if a.health_label=='Critical' else 'high' if a.health_label=='Poor' else 'medium' if a.health_label=='Fair' else 'low' }}">{{ a.health_score }}% — {{ a.health_label }}</span></td>
-                    <td>{{ a.total_findings }}</td>
-                    <td class="count-critical">{{ a.critical }}</td>
-                    <td class="count-high">{{ a.high }}</td>
-                    <td>{{ a.products | join(", ") or "—" }}</td>
-                    <td>{{ a.scan_count }}</td>
-                    <td><button class="icon-btn" onclick="viewAsset('{{ a.host }}')"><i data-lucide="eye"></i></button></td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
+    {% if not assets %}
+    <div class="empty-state">
+        <i data-lucide="server"></i>
+        <h3>No Assets Found</h3>
+        <p>Upload a scan to populate asset profiles.</p>
     </div>
+    {% else %}
+    <div class="overview-grid" style="margin-bottom:25px;">
+        <div class="overview-card"><h3>Total Assets</h3><h1>{{ assets|length }}</h1></div>
+        <div class="overview-card"><h3>Critical Health</h3><h1>{{ assets | selectattr("health_label","equalto","Critical") | list | length }}</h1></div>
+        <div class="overview-card"><h3>Good Health</h3><h1>{{ assets | selectattr("health_label","equalto","Good") | list | length }}</h1></div>
+    </div>
+
+    <div class="dashboard-panel">
+        <div class="panel-title"><i data-lucide="server"></i><span>Assets</span></div>
+        <div class="table-wrapper">
+            <table>
+                <thead><tr><th>Host</th><th>Health</th><th>Findings</th><th>Critical</th><th>High</th><th>Products</th><th>Scans</th><th>Actions</th></tr></thead>
+                <tbody>
+                {% for a in assets %}
+                    <tr>
+                        <td>{{ a.host }}</td>
+                        <td><span class="severity-badge sev-{{ 'critical' if a.health_label=='Critical' else 'high' if a.health_label=='Poor' else 'medium' if a.health_label=='Fair' else 'low' }}">{{ a.health_score }}% — {{ a.health_label }}</span></td>
+                        <td>{{ a.total_findings }}</td>
+                        <td class="count-critical">{{ a.critical }}</td>
+                        <td class="count-high">{{ a.high }}</td>
+                        <td>{{ a.products | join(", ") or "—" }}</td>
+                        <td>{{ a.scan_count }}</td>
+                        <td><button class="icon-btn" onclick="viewAsset('{{ a.host }}')"><i data-lucide="eye"></i></button></td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
 </div>
-{% endif %}
 
 <div class="detail-overlay" id="assetOverlay" onclick="closeAssetDetail()"></div>
 <div class="detail-drawer" id="assetDrawer">

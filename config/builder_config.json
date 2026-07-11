@@ -1,0 +1,13 @@
+{
+    "shared_drive_type": "google_drive",
+    "folder_id": "REPLACE_WITH_YOUR_FOLDER_ID",
+    "credentials": "config/gdrive_credentials.json",
+    "overwrite_existing": true,
+    "package_filename": "ThreatIntel.zip",
+    "builder_script_filename": "ThreatIntelBuilder.py",
+    "log_file": "logs/builder.log",
+    "nvd_api_key": null,
+    "skip_datasets": [],
+    "_private_key_note": "Prefer --sign-key CLI arg or the PRIVATE_KEY_PATH env var over putting a path here — keep this file committable and secret-free.",
+    "private_key_path": null
+}

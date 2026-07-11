@@ -9,3 +9,9 @@ backend/uploads/
 __pycache__/
 *.pyc
 node_modules/
+# Threat Intel signing key — NEVER commit or bundle into the offline app
+builder/keys/private_key.pem
+builder/keys/.build_state.json
+config/gdrive_credentials.json
+config/*_credentials.json
+logs/*.log

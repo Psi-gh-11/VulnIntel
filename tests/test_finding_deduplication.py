@@ -26,7 +26,7 @@ class FindingDeduplicationTests(unittest.TestCase):
         self.assertEqual(findings[0]["severity"], "Critical")
 
     def test_risk_formula_is_weighted_and_does_not_jump_to_100_for_kev(self):
-        score = calculate_risk(cvss=9.8, epss=0.91, kev_flag=True, criticality="High", confidence=0.85, exposure=0.8, asset_criticality=0.9, business_impact=0.8)
+        score, breakdown = calculate_risk(cvss=9.8, epss=0.91, kev_flag=True, criticality="High", confidence=0.85, exposure=0.8, asset_criticality=0.9, business_impact=0.8)
         self.assertLess(score, 100.0)
         self.assertGreater(score, 70.0)
 
