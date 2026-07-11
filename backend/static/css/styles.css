@@ -2698,3 +2698,84 @@ select {
 .score-row strong {
     color: #04ffab;   /* Same green highlight as Analyze page */
 }
+/* ── Threat Intel Manager (read-only dashboard) ─────────────────────────── */
+.intel-card { 
+    background: var(--panel-bg, #12151c); 
+    border: 1px solid var(--border, #2a2f3a);
+    border-radius: 10px; padding: 20px; margin-bottom: 18px; 
+}
+.intel-card h3 { 
+    display:flex; 
+    align-items:center; 
+    gap:8px; 
+    margin:0 0 14px 0; 
+    font-size: 15px; 
+}
+.intel-grid { 
+    display:grid; 
+    grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); 
+    gap:14px; 
+}
+.intel-grid .label { 
+    display:block; 
+    font-size:11px; 
+    opacity:.6; 
+    text-transform:uppercase; 
+    letter-spacing:.05em; 
+}
+.intel-grid .value { 
+    display:block; 
+    font-size:15px; 
+    margin-top:4px; 
+}
+.value.ok { 
+    color:#4ade80; 
+} 
+.value.warn { 
+    color:#facc15; 
+} 
+.value.bad { 
+    color:#f87171; 
+}
+.verify-list { 
+    list-style:none; 
+    padding:0; 
+    margin:0; 
+    display:flex; 
+    flex-direction:column; 
+    gap:8px; 
+}
+.verify-list li.ok { 
+    color:#4ade80; 
+} 
+.verify-list li.warn { 
+    color:#facc15; 
+} 
+.verify-list li.bad { 
+    color:#f87171; 
+}
+.intel-dataset-grid { 
+    display:grid; 
+    grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); 
+    gap:12px; 
+}
+.dataset-stat { 
+    display:flex; 
+    justify-content:space-between; 
+    background: rgba(255,255,255,.03);
+    padding:12px 14px; 
+    border-radius:8px; 
+}
+.dataset-stat .ds-count { 
+    font-weight:600; 
+}
+.intel-history-table { 
+    width:100%; 
+    border-collapse: collapse; 
+    font-size:13px; 
+}
+.intel-history-table th, .intel-history-table td { 
+    text-align:left; 
+    padding:8px 10px;
+    border-bottom: 1px solid var(--border, #2a2f3a); 
+}

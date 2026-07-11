@@ -3,143 +3,220 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VulnIntel - Threat Intelligence Manager</title>
-    <link rel="stylesheet" href="./static/css/styles.css">
+    <title>VulnIntel - Threat Intel Manager</title>
+    <link rel="stylesheet" href="/backend/static/css/styles.css">
 </head>
 <body>
-<div class="sidebar" id="sidebar">
-    <div class="sidebar-top">
-        <div class="logo">
-            <i class="brand-icon" data-lucide="bug-play"></i>
-            <span class="icon-head">VulnIntel</span>
-        </div>
-        <button class="toggle-btn" onclick="toggleSidebar()">
-            <i data-lucide="panel-left-close"></i>
-        </button>
-    </div>
-    <div class="sidebar-links">
-        <a href="/dashboard" class="{{ 'active-link' if request.path.startswith('/dashboard') else '' }}"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
-        <a href="/upload" class="{{ 'active-link' if request.path.startswith('/upload') else '' }}"><i data-lucide="upload"></i><span>Upload Scan</span></a>
-        <a href="/analyze" class="{{ 'active-link' if request.path.startswith('/analyze') else '' }}"><i data-lucide="sparkle"></i><span>Analyze</span></a>
-        <a href="/alerts" class="{{ 'active-link' if request.path.startswith('/alerts') else '' }}"><i data-lucide="alert-triangle"></i><span>Alerts</span></a>
-        <a href="/intel" class="{{ 'active-link' if request.path.startswith('/intel') else '' }}"><i data-lucide="shield-check"></i><span>Threat Intel Manager</span></a>
-        <a href="/assets" class="{{ 'active-link' if request.path.startswith('/assets') else '' }}"><i data-lucide="server"></i><span>Asset Explorer</span></a>
-        <a href="/reports" class="{{ 'active-link' if request.path.startswith('/reports') else '' }}"><i data-lucide="file-text"></i><span>Reports</span></a>
-        <a href="/history" class="{{ 'active-link' if request.path.startswith('/history') else '' }}"><i data-lucide="history"></i><span>History</span></a>
-        <a href="/settings" class="{{ 'active-link' if request.path.startswith('/settings') else '' }}"><i data-lucide="settings"></i><span>Settings</span></a>
-    </div>
-    <div class="sidebar-bottom">
-        <a href="/logout"><i data-lucide="log-out"></i><span>Logout</span></a>
-    </div>
-</div>
-
-<div class="main-content">
-    <nav class="dashboard-navbar">
-        <button class="mobile-toggle" onclick="toggleSidebar()"><i data-lucide="menu"></i></button>
-        <div><h2>Settings</h2><p>Account, security, and system configuration</p></div>
-    </nav>
-<div class="dashboard-panel">
-    <div class="panel-title"><i data-lucide="shield-check"></i><span>Active Threat Intelligence Package</span></div>
-    {% if active %}
-    <div class="overview-grid">
-        <div class="overview-card"><h3>Version</h3><h1 style="font-size:0.9rem;">{{ active.Version }}</h1></div>
-        <div class="overview-card"><h3>Imported</h3><h1 style="font-size:0.8rem;">{{ active.Imported_At[:10] }}</h1></div>
-        <div class="overview-card"><h3>Sources</h3><h1 style="font-size:0.8rem;">{{ active.Sources }}</h1></div>
-        <div class="overview-card"><h3>Records</h3><h1>{{ active.Record_Count }}</h1></div>
-    </div>
-    <p style="margin-top:10px;color:rgba(41,223,255,0.6);">Checksum: {{ active.Checksum }}</p>
-    {% else %}
-    <p style="color:#ff8c00;">No threat intelligence package loaded — enrichment will return empty CVSS/EPSS/KEV data until you import one.</p>
-    {% endif %}
-</div>
-
-<div class="dashboard-panel" style="margin-top:20px;">
-    <div class="panel-title"><i data-lucide="upload"></i><span>Import New Package</span></div>
-        <input type="text" class="intel-input" id="packVersion" placeholder="Version label e.g. 2026-07" style="margin-bottom:10px;width:100%;">
-        <label for="packFile" class="intel-upload-box" style="padding: 20px;">
-            <i data-lucide="upload-cloud"></i>
-            <h4>Drop Threat Intel Package Here</h4>
-            <p>or click to browse</p>
-            <small>Accepted: .zip</small>
-            <div class="selected-file" style="margin-bottom: 10px;">
-                Selected:
-                <span id="selectedFileName">None</span>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+            <div class="logo">
+                <i class="brand-icon" data-lucide="bug-play"></i>
+                <span class="icon-head">VulnIntel</span>
             </div>
-            <input type="file" id="packFile" accept=".zip" hidden style="margin-bottom: 10px;">
-        </label>
-    <button class="submit-btn" onclick="importPack()">Import Package</button>
-    <p id="importResult" style="margin-top:10px;"></p>
-</div>
+            <button class="toggle-btn" onclick="toggleSidebar()">
+                <i data-lucide="panel-left-close"></i>
+            </button>
+        </div>
+        <div class="sidebar-links">
+            <a href="/dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+            <a href="/upload"><i data-lucide="upload"></i><span>Upload Scan</span></a>
+            <a href="/analyze"><i data-lucide="sparkle"></i><span>Analyze</span></a>
+            <a href="/alerts"><i data-lucide="alert-triangle"></i><span>Alerts</span></a>
+            <a href="/intel" class="active-link"><i data-lucide="shield-check"></i><span>Threat Intel Manager</span></a>
+            <a href="/assets"><i data-lucide="server"></i><span>Asset Explorer</span></a>
+            <a href="/reports"><i data-lucide="file-text"></i><span>Reports</span></a>
+            <a href="/history"><i data-lucide="history"></i><span>History</span></a>
+            <a href="/settings"><i data-lucide="settings"></i><span>Settings</span></a>
+        </div>
+        <div class="sidebar-bottom">
+            <a href="/logout"><i data-lucide="log-out"></i><span>Logout</span></a>
+        </div>
+    </div>
 
-<div class="dashboard-panel" style="margin-top:20px;">
-    <div class="panel-title"><i data-lucide="history"></i><span>Import History</span></div>
-    <table><thead><tr><th>Version</th><th>Sources</th><th>Records</th><th>Imported</th></tr></thead>
-    <tbody>{% for h in history %}<tr><td>{{ h.Version }}</td><td>{{ h.Sources }}</td><td>{{ h.Record_Count }}</td><td>{{ h.Imported_At[:16] }}</td></tr>{% endfor %}</tbody></table>
-</div>
-<script>
-const packFile = document.getElementById("packFile");
-packFile.addEventListener("change", function () {
-    const fileName = document.getElementById("selectedFileName");
+    <div class="main-content">
+        <nav class="dashboard-navbar">
+            <button class="mobile-toggle" onclick="toggleSidebar()"><i data-lucide="menu"></i></button>
+            <div>
+                <h2>Threat Intel Manager</h2>
+                <p>Fully offline — packages are only ingested from the local <code>updates/</code> folder. No manual upload, no network access.</p>
+            </div>
+        </nav>
 
-    if (this.files.length) {
-        fileName.textContent = this.files[0].name;
-    } else {
-        fileName.textContent = "None";
-    }
-});
-</script>
-<script>
-function importPack() {
-    const file = document.getElementById("packFile").files[0];
+        <div class="page-body" style="padding:24px;">
 
-    if (!file) {
-        alert("Choose a .zip pack.");
-        return;
-    }
+            <!-- Empty state -->
+            <div id="intelEmptyState" style="display:none;" class="card">
+                <i data-lucide="package-search"></i>
+                <h3>No Threat Intelligence Package Installed Yet</h3>
+                <p>Drop a signed <code>ThreatIntel_&lt;version&gt;.zip</code> package into the
+                   <code>updates/</code> folder at the project root, then restart VulnIntel
+                   (or wait for the next automatic 24-hour check). It will be validated and imported automatically — nothing to click here.</p>
+            </div>
 
-    const fd = new FormData();
-    fd.append("pack_file", file);
+            <div id="intelContent" style="display:none;">
 
-    fetch("/intel/preview", {
-        method: "POST",
-        body: fd
-    })
-    .then(r => r.json())
-    .then(d => {
+                <!-- Package Information -->
+                <div class="card intel-card">
+                    <h3><i data-lucide="package"></i> Package Information</h3>
+                    <div class="intel-grid">
+                        <div><span class="label">Package Version</span><span id="pkgVersion" class="value"></span></div>
+                        <div><span class="label">Build Number</span><span id="pkgBuildNumber" class="value"></span></div>
+                        <div><span class="label">Generated Date</span><span id="pkgGenerated" class="value"></span></div>
+                        <div><span class="label">Imported Date</span><span id="pkgImported" class="value"></span></div>
+                        <div><span class="label">Package Age</span><span id="pkgAge" class="value"></span></div>
+                        <div><span class="label">Generated By</span><span id="pkgGeneratedBy" class="value"></span></div>
+                        <div><span class="label">Package Hash</span><span id="pkgHash" class="value" style="font-size:11px;"></span></div>
+                    </div>
+                </div>
 
-        if (!d.success) {
-            document.getElementById("importResult").textContent = d.error;
-            throw new Error("Preview failed");
+                <!-- Verification Status -->
+                <div class="card intel-card">
+                    <h3><i data-lucide="shield-check"></i> Package Integrity</h3>
+                    <ul class="verify-list">
+                        <li id="verifySignature"></li>
+                        <li id="verifySha256"></li>
+                        <li id="verifyManifest">✔ Manifest Valid</li>
+                        <li id="verifyOverall"></li>
+                    </ul>
+                </div>
+
+                <!-- Datasets -->
+                <div class="card intel-card">
+                    <h3><i data-lucide="database"></i> Imported Datasets</h3>
+                    <div id="datasetStats" class="intel-dataset-grid"></div>
+                </div>
+
+                <!-- Package status / freshness -->
+                <div class="card intel-card">
+                    <h3><i data-lucide="clock"></i> Package Status</h3>
+                    <div class="intel-grid">
+                        <div><span class="label">Version</span><span id="statusVersion" class="value"></span></div>
+                        <div><span class="label">Status</span><span id="statusFreshness" class="value"></span></div>
+                        <div><span class="label">Age</span><span id="statusAge" class="value"></span></div>
+                        <div><span class="label">Last Verified</span><span id="statusLastVerified" class="value"></span></div>
+                        <div><span class="label">Next Expected Update</span><span id="statusNextUpdate" class="value"></span></div>
+                    </div>
+                </div>
+
+                <!-- Last failed import (only shown if one exists) -->
+                <div class="card intel-card" id="lastFailureCard" style="display:none; border-color:#f87171;">
+                    <h3><i data-lucide="alert-octagon"></i> Last Failed Import</h3>
+                    <div class="intel-grid">
+                        <div><span class="label">File</span><span id="failFile" class="value bad"></span></div>
+                        <div><span class="label">Type</span><span id="failType" class="value bad"></span></div>
+                        <div><span class="label">Time</span><span id="failTime" class="value"></span></div>
+                        <div><span class="label">Reason</span><span id="failReason" class="value" style="font-size:12px;"></span></div>
+                    </div>
+                </div>
+
+                <!-- Import history -->
+                <div class="card intel-card">
+                    <h3><i data-lucide="history"></i> Import History</h3>
+                    <table class="intel-history-table">
+                        <thead><tr><th>Imported</th><th>Version</th><th>Status</th><th>Verification</th></tr></thead>
+                        <tbody id="historyBody"></tbody>
+                    </table>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/lucide.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    <script>
+    lucide.createIcons();
+
+    const FRESHNESS_THRESHOLD_HOURS = 48; // beyond this, flag package as aging
+
+    async function loadIntelStatus() {
+        try {
+            const res = await fetch('/api/intel/status');
+            const data = await res.json();
+
+            // Last failed import can appear regardless of whether a package is installed
+            const failCard = document.getElementById('lastFailureCard');
+            if (data.lastFailedImport) {
+                failCard.style.display = 'block';
+                document.getElementById('failFile').textContent = data.lastFailedImport.file || '—';
+                document.getElementById('failType').textContent = data.lastFailedImport.type || '—';
+                document.getElementById('failTime').textContent = data.lastFailedImport.time || '—';
+                document.getElementById('failReason').textContent = data.lastFailedImport.reason || '—';
+            } else {
+                failCard.style.display = 'none';
+            }
+
+            if (!data.installed) {
+                document.getElementById('intelEmptyState').style.display = 'block';
+                document.getElementById('intelContent').style.display = 'none';
+                lucide.createIcons();
+                return;
+            }
+
+            document.getElementById('intelEmptyState').style.display = 'none';
+            document.getElementById('intelContent').style.display = 'block';
+
+            document.getElementById('pkgVersion').textContent = data.version || '—';
+            document.getElementById('pkgBuildNumber').textContent = data.buildNumber ? `#${data.buildNumber}` : '—';
+            document.getElementById('pkgGenerated').textContent = data.generated || '—';
+            document.getElementById('pkgImported').textContent = data.imported || '—';
+            document.getElementById('pkgAge').textContent = data.packageAge || '—';
+            document.getElementById('pkgGeneratedBy').textContent = data.generatedBy || '—';
+            document.getElementById('pkgHash').textContent = data.packageHash ? data.packageHash.slice(0, 24) + '…' : '—';
+
+            document.getElementById('verifySignature').innerHTML =
+                data.signatureVerified ? '✔ Signature Verified' : '⚠ Unsigned Package (hash-only verification)';
+            document.getElementById('verifySignature').className = data.signatureVerified ? 'ok' : 'warn';
+
+            document.getElementById('verifySha256').innerHTML = data.sha256Verified ? '✔ SHA-256 Verified' : '✘ SHA-256 Not Verified';
+            document.getElementById('verifySha256').className = data.sha256Verified ? 'ok' : 'bad';
+
+            document.getElementById('verifyOverall').innerHTML =
+                (data.signatureVerified && data.sha256Verified) ? '✔ Trusted Package' : '⚠ Verify Manually Before Relying On This Data';
+            document.getElementById('verifyOverall').className = (data.signatureVerified && data.sha256Verified) ? 'ok' : 'warn';
+
+            const dsContainer = document.getElementById('datasetStats');
+            dsContainer.innerHTML = '';
+            (data.datasets || []).forEach(ds => {
+                const div = document.createElement('div');
+                div.className = 'dataset-stat';
+                div.innerHTML = `<span class="ds-name">✔ ${ds.name}</span><span class="ds-count">${(ds.entries || 0).toLocaleString()}</span>`;
+                dsContainer.appendChild(div);
+            });
+
+            document.getElementById('statusVersion').textContent = data.version || '—';
+            document.getElementById('statusLastVerified').textContent = data.lastVerifiedAt || '—';
+            document.getElementById('statusNextUpdate').textContent = data.nextExpectedUpdate
+                ? new Date(data.nextExpectedUpdate).toLocaleString() : '—';
+            const ageHours = (data.packageAge || '').includes('day')
+                ? parseInt(data.packageAge) * 24
+                : parseInt(data.packageAge) || 0;
+            let freshness = 'Current', freshClass = 'ok';
+            if (ageHours > 24 * 7) { freshness = 'Outdated'; freshClass = 'bad'; }
+            else if (ageHours > FRESHNESS_THRESHOLD_HOURS) { freshness = 'Aging'; freshClass = 'warn'; }
+            document.getElementById('statusFreshness').textContent = freshness;
+            document.getElementById('statusFreshness').className = 'value ' + freshClass;
+            document.getElementById('statusAge').textContent = data.packageAge || '—';
+
+            const historyBody = document.getElementById('historyBody');
+            historyBody.innerHTML = '';
+            (data.history || []).forEach(h => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${h.Imported_At || ''}</td><td>${h.Version || ''}</td>
+                    <td>${h.Records_Imported || 0} imported</td>
+                    <td>${(h.Errors && h.Errors !== '[]') ? '⚠ Warnings' : '✔ Verified'}</td>`;
+                historyBody.appendChild(tr);
+            });
+
+            lucide.createIcons();
+        } catch (e) {
+            console.error('Failed to load intel status', e);
         }
+    }
 
-        // Automatically confirm import
-        return fetch("/intel/confirm_import", {
-            method: "POST"
-        });
-
-    })
-    .then(r => r.json())
-    .then(d => {
-
-        document.getElementById("importResult").textContent =
-            d.success
-                ? `Imported ${d.imported} records from ${d.sources.join(", ")}.`
-                : d.error;
-
-        if (d.success) {
-            setTimeout(() => {
-                window.location.reload();
-            }, 1000);
-        }
-
-    })
-    .catch(err => {
-        console.error(err);
-    });
-}
-</script>
-<script src="./static/js/script.js"></script>
-<script src="{{ url_for('static', filename='js/lucide.js') }}"></script>
-<script>lucide.createIcons();</script>
+    loadIntelStatus();
+    // Refresh view every 5 min in case the 24h background watcher just imported something
+    setInterval(loadIntelStatus, 5 * 60 * 1000);
+    </script>
 </body>
 </html>

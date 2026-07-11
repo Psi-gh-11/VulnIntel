@@ -208,6 +208,12 @@ def init_db():
     _ensure_column(conn, "ThreatIntelPackage", "Package_Name", "TEXT")
     _ensure_column(conn, "ThreatIntelPackage", "Created_Date", "TEXT")
     _ensure_column(conn, "ThreatIntelPackage", "Supported_Version", "TEXT")
+    _ensure_column(conn, "ThreatIntelPackage", "Signature_Verified", "INTEGER DEFAULT 0")
+    _ensure_column(conn, "ThreatIntelPackage", "SHA256_Verified", "INTEGER DEFAULT 0")
+    _ensure_column(conn, "ThreatIntelPackage", "Generated_By", "TEXT")
+    _ensure_column(conn, "ThreatIntelPackage", "Datasets_JSON", "TEXT")
+    _ensure_column(conn, "ThreatIntelPackage", "Build_Number", "TEXT")
+    _ensure_column(conn, "ThreatIntelPackage", "Package_Hash", "TEXT")
     c.execute("""CREATE TABLE IF NOT EXISTS ImportHistory (
         Import_ID INTEGER PRIMARY KEY AUTOINCREMENT,
         User_ID INTEGER, Package_Name TEXT, Version TEXT,

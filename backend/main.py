@@ -23,6 +23,7 @@ from enrichment import run_enrichment_pipeline, call_ollama, is_significant_find
 import bcrypt
 import os, threading, json
 from graph_engine import build_attack_graph, find_choke_point, graph_to_json
+from datetime import datetime, timedelta
 
 app = Flask(__name__)
 import json as _json
@@ -33,6 +34,37 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 init_db()
 mark_stuck_scans_failed()
 
+# ── OFFLINE THREAT INTEL AUTO-IMPORT ────────────────────────────────────────────
+# Runs once at every startup. Watches updates/ for a new signed package,
+# verifies it (hash + signature, zero network), and imports it automatically.
+# See updater/import_package.py — this makes NO network calls.
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT_DIR = _Path(__file__).resolve().parents[1]
+if str(_ROOT_DIR) not in _sys.path:
+    _sys.path.insert(0, str(_ROOT_DIR))
+
+try:
+    from updater.import_package import ThreatIntelImporter
+    from backend.database import get_active_package as _get_active_pkg
+    _active = _get_active_pkg()
+    _current_version = _active.get("Version") if _active else None
+    _intel_result = ThreatIntelImporter().check_and_import(current_version=_current_version)
+    if _intel_result.get("status") == "processed":
+        for _r in _intel_result["results"]:
+            print(f"[intel-auto-import] {_r.get('status')}: {_r.get('file')} — {_r.get('reason', _r.get('version', ''))}")
+
+    # Live folder monitoring — imports instantly if a package is copied in
+    # while the app is already running, instead of waiting for next restart.
+    from updater.folder_watcher import start_watching
+
+    def _current_version_lookup():
+        pkg = _get_active_pkg()
+        return pkg.get("Version") if pkg else None
+
+    start_watching(ThreatIntelImporter(), _current_version_lookup)
+except Exception as _e:
+    print(f"[intel-auto-import] skipped due to error (app will still start): {_e}")
 
 # ── HELPERS ────────────────────────────────────────────────────────────────────
 
@@ -1363,6 +1395,74 @@ def parser_verification():
 
 from services.threat_intel_service import preview_package, import_package
 from database import get_active_package, get_package_history, get_import_history, get_intel_stats
+
+def _intel_watcher_loop():
+    """Purely local filesystem poll every 24h — checks updates/ for a new package.
+    Never opens a network socket. Safe to run inside the Flask process."""
+    import time as _time
+    while True:
+        _time.sleep(24 * 60 * 60)
+        try:
+            active = get_active_package()
+            ThreatIntelImporter().check_and_import(current_version=active.get("Version") if active else None)
+        except Exception as e:
+            print(f"[intel-auto-import] periodic check failed: {e}")
+
+threading.Thread(target=_intel_watcher_loop, daemon=True).start()
+
+@app.route("/api/intel/status")
+@login_required
+def api_intel_status():
+    """Read-only status feed for the intel.html dashboard. No file uploads here —
+    packages only ever enter via the updates/ auto-import pipeline."""
+    from updater.import_package import ThreatIntelImporter
+
+    active = get_active_package()
+    last_failure = ThreatIntelImporter.get_last_failure()
+
+    if not active:
+        return jsonify({"installed": False, "lastFailedImport": last_failure})
+
+    datasets = json.loads(active.get("Datasets_JSON") or "[]")
+    imported_at = active.get("Imported_At")
+    age_str = None
+    imported_dt = None
+    if imported_at:
+        try:
+            imported_dt = datetime.strptime(imported_at, "%Y-%m-%d %H:%M:%S")
+            delta = datetime.utcnow() - imported_dt
+            hrs = int(delta.total_seconds() // 3600)
+            age_str = f"{hrs} hours" if hrs < 48 else f"{hrs // 24} days"
+        except Exception:
+            age_str = None
+
+    next_expected = None
+    generated_str = active.get("Created_Date")
+    if generated_str:
+        try:
+            generated_dt = datetime.fromisoformat(generated_str.replace("Z", "+00:00"))
+            next_expected = (generated_dt + timedelta(hours=24)).isoformat()
+        except Exception:
+            next_expected = None
+
+    return jsonify({
+        "installed": True,
+        "version": active.get("Version"),
+        "buildNumber": active.get("Build_Number"),
+        "packageHash": active.get("Package_Hash"),
+        "generated": active.get("Created_Date"),
+        "generatedBy": active.get("Generated_By"),
+        "imported": imported_at,
+        "packageAge": age_str,
+        "lastVerifiedAt": imported_at,
+        "nextExpectedUpdate": next_expected,
+        "signatureVerified": bool(active.get("Signature_Verified")),
+        "sha256Verified": bool(active.get("SHA256_Verified")),
+        "recordCount": active.get("Record_Count"),
+        "datasets": datasets,
+        "history": get_import_history(session["User_ID"], limit=10),
+        "lastFailedImport": last_failure,
+    })
 
 @app.route("/intel")
 @login_required
