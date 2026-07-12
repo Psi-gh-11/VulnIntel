@@ -15,3 +15,10 @@ builder/keys/.build_state.json
 config/gdrive_credentials.json
 config/*_credentials.json
 logs/*.log
+builder/.env
+builder/.builder_build_state.json
+updates/*
+archive/*
+intel/current/*
+builder/logs/*.log
+updater/.last_failure.json

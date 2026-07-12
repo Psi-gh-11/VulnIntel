@@ -17,11 +17,13 @@ from builder.logging_setup import get_logger
 logger = get_logger("updater", "updater.log")
 
 
-def start_watching(importer, get_current_version, on_import=None):
+def start_watching(importer, get_current_version, on_import=None, get_current_build=None):
     """
     Starts a background thread watching importer.updates_dir for new .zip files.
     on_import(result) is called after each check_and_import() run that found
     something, so callers (e.g. the Flask app) can invalidate caches / notify.
+    get_current_build (optional) mirrors get_current_version so same-day
+    rebuilds with a higher build number aren't wrongly rejected as rollbacks.
 
     Returns True if the watcher started, False if watchdog isn't available
     (caller should fall back to startup-only / periodic-poll detection).
@@ -45,7 +47,10 @@ def start_watching(importer, get_current_version, on_import=None):
             time.sleep(2)
             with self._lock:
                 logger.info(f"live watch: new package detected at {path}")
-                result = importer.check_and_import(current_version=get_current_version())
+                current_build = get_current_build() if get_current_build else None
+                result = importer.check_and_import(
+                    current_version=get_current_version(), current_build=current_build
+                )
                 if on_import:
                     try:
                         on_import(result)

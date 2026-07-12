@@ -172,3 +172,29 @@ def is_newer_version(candidate_version: str, current_version: str) -> bool:
     if ck is not None and curk is not None:
         return ck > curk
     return candidate_version > current_version
+
+
+def is_newer_package(candidate_version: str, candidate_build, current_version: str, current_build) -> bool:
+    """
+    Same as is_newer_version(), but with a build-number tiebreaker for
+    same-day rebuilds. Version is date-based (YYYY.MM.DD), so two packages
+    built hours apart on the same day have an EQUAL version — without this,
+    the second one is wrongly rejected as a rollback. buildNumber is a
+    monotonic counter, so when versions tie, the higher build number wins.
+    """
+    if not current_version:
+        return True
+    if is_newer_version(candidate_version, current_version):
+        return True
+    if candidate_version != current_version:
+        return False  # strictly older date — always reject regardless of build number
+
+    # Same date: compare build numbers. Missing/non-numeric build numbers
+    # are treated as 0 so a package without one never beats a numbered one.
+    def _build_key(b):
+        try:
+            return int(b)
+        except (TypeError, ValueError):
+            return 0
+
+    return _build_key(candidate_build) > _build_key(current_build)

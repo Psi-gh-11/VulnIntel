@@ -14,7 +14,7 @@ import tempfile
 import zipfile
 from datetime import datetime, timezone
 
-from updater.manifest_validator import validate_manifest_schema, is_newer_version
+from updater.manifest_validator import validate_manifest_schema, is_newer_package
 from updater.verify_package import (
     inspect_archive, verify_signature_in_archive, read_manifest_from_archive,
     safe_extract, verify_dataset_hashes, VerificationError,
@@ -49,7 +49,7 @@ class ThreatIntelImporter:
 
     # ---------- main entrypoint ----------
 
-    def check_and_import(self, current_version=None, user_id=None):
+    def check_and_import(self, current_version=None, current_build=None, user_id=None):
         """
         Called on every app startup (and can be called from a periodic in-app timer,
         or the live folder watcher). Returns a result dict describing what happened.
@@ -60,19 +60,19 @@ class ThreatIntelImporter:
         if not candidates:
             return {"status": "no_package_found"}
 
-        # process newest-looking filename last so the newest wins if multiple are dropped at once
         results = []
         for filename in candidates:
             zip_path = os.path.join(self.updates_dir, filename)
-            result = self._import_one(zip_path, current_version, user_id)
+            result = self._import_one(zip_path, current_version, current_build, user_id)
             results.append(result)
             if result.get("status") == "imported":
-                current_version = result["version"]  # subsequent files compared against new baseline
+                current_version = result["version"]
+                current_build = result.get("build_number")
         return {"status": "processed", "results": results}
 
     # ---------- single-package pipeline (hardened order) ----------
 
-    def _import_one(self, zip_path, current_version, user_id):
+    def _import_one(self, zip_path, current_version, current_build, user_id):
         filename = os.path.basename(zip_path)
         logger.info(f"package detected: {filename}")
         tmp_dir = None
@@ -96,7 +96,7 @@ class ThreatIntelImporter:
             build_number = manifest_preview.get("buildNumber", "n/a")
             logger.info(f"manifest read: version={candidate_version} build={build_number}")
 
-            if current_version and not is_newer_version(candidate_version, current_version):
+            if current_version and not is_newer_package(candidate_version, build_number, current_version, current_build):
                 logger.warning(
                     f"rollback rejection: candidate version {candidate_version} is not newer "
                     f"than installed version {current_version} — package rejected before extraction."

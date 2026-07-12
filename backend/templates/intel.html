@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VulnIntel - Threat Intel Manager</title>
-    <link rel="stylesheet" href="/backend/static/css/styles.css">
+    <link rel="stylesheet" href="./static/css/styles.css">
 </head>
 <body>
     <div class="sidebar" id="sidebar">
@@ -45,9 +45,9 @@
         <div class="page-body" style="padding:24px;">
 
             <!-- Empty state -->
-            <div id="intelEmptyState" style="display:none;" class="card">
-                <i data-lucide="package-search"></i>
-                <h3>No Threat Intelligence Package Installed Yet</h3>
+            <div id="intelEmptyState" style="display:none; background-color: #272c47; border: 1px solid #29dfff; padding: 30px;" class="card">
+                <i style="color: #4ade80;" data-lucide="package-search"></i>
+                <h3 style="color: #facc15;">No Threat Intelligence Package Installed Yet</h3>
                 <p>Drop a signed <code>ThreatIntel_&lt;version&gt;.zip</code> package into the
                    <code>updates/</code> folder at the project root, then restart VulnIntel
                    (or wait for the next automatic 24-hour check). It will be validated and imported automatically — nothing to click here.</p>

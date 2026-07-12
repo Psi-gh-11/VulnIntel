@@ -2692,11 +2692,11 @@ select {
 }
 
 .score-row span {
-    color: #29dfff;   /* Same blue text as Analyze page */
+    color: #29dfff;   
 }
 
 .score-row strong {
-    color: #04ffab;   /* Same green highlight as Analyze page */
+    color: #04ffab;  
 }
 /* ── Threat Intel Manager (read-only dashboard) ─────────────────────────── */
 .intel-card { 
@@ -2778,4 +2778,73 @@ select {
     text-align:left; 
     padding:8px 10px;
     border-bottom: 1px solid var(--border, #2a2f3a); 
+}
+/* Threat Intel Cards */
+.intel-card,
+.package-card,
+.integrity-card,
+.datasets-card {
+    background: #111827;
+    border: 1px solid #00d4ff40;
+    border-radius: 14px;
+    color: #d8f9ff;
+}
+
+/* Card Titles */
+.intel-card h2,
+.intel-card h3,
+.package-card h2,
+.package-card h3,
+.integrity-card h2,
+.integrity-card h3,
+.datasets-card h2,
+.datasets-card h3 {
+    color: #00f7ff;
+}
+
+/* Labels */
+.intel-card label,
+.intel-card .label,
+.package-card .label,
+.integrity-card .label,
+.datasets-card .label {
+    color: #7dd3fc;
+    font-weight: 600;
+}
+
+/* Values */
+.intel-card .value,
+.package-card .value,
+.integrity-card .value,
+.datasets-card .value,
+.intel-card span,
+.intel-card p,
+.package-card span,
+.package-card p,
+.integrity-card span,
+.integrity-card p,
+.datasets-card span,
+.datasets-card p {
+    color: #e5faff;
+}
+
+/* Success */
+.status-success,
+.text-success {
+    color: #22c55e;
+    font-weight: 600;
+}
+
+/* Warning */
+.status-warning,
+.text-warning {
+    color: #facc15;
+    font-weight: 600;
+}
+
+/* Error */
+.status-error,
+.text-danger {
+    color: #ef4444;
+    font-weight: 600;
 }
