@@ -460,7 +460,7 @@ Used for vulnerability explanation, risk interpretation, and remediation suggest
 ## Installation
 
 ```bash
-git clone https://github.com/<your-username>/VulnIntel.git
+git clone https://github.com/Psi-gh-11/VulnIntel.git
 cd VulnIntel
 ```
 
