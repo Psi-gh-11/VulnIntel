@@ -874,3 +874,17 @@ For improvements or suggestions, contact the project maintainer.
 - Ollama (local AI inference)
 - Chart.js
 - Lucide Icons
+
+---
+
+## Developer & Author
+
+### **Prachi Shankar Inamdar**
+
+**Lead Developer • Project Architect • Author**
+
+VulnIntel was conceived, designed, developed, tested, and documented by **Prachi Shankar Inamdar** as an independent cybersecurity project during her VAPT internship at Bharat Electronics Limited (BEL).
+
+> **VulnIntel — Designed. Engineered. Secured.**
+
+---
