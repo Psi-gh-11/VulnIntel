@@ -45,6 +45,7 @@ In simple terms: **you upload a scan report, and VulnIntel tells you what is act
 27. [License](#license)
 28. [Contribution](#contribution)
 29. [Acknowledgements](#acknowledgements)
+30. [Developer & Author](#developer-and-author)
 
 ---
 
