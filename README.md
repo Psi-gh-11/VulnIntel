@@ -511,7 +511,24 @@ OLLAMA_MODEL=qwen2.5:1.5b
 
 ## Running the Project
 
-Make sure Ollama is installed and running locally with your chosen model pulled (e.g. `ollama pull qwen2.5:1.5b`), then:
+Make sure Ollama is installed and running locally with your chosen model pulled (e.g. `ollama pull qwen2.5:1.5b`), otherwise run ollama serve on another terminal then:
+
+Generate public and private key pairs (store private key in any other directory with proper security measures) and move the public key to the 'updater' directory.
+(This ensures the integrity and authenticity of the newly imported ThreatIntel.zip file, hence a one-time setup only)
+
+```bash
+cd builder
+python generate_keys.py
+Move-Item "C:\VulnIntel\builder\keys\public_key.pem" "C:\VulnIntel\updater\public_key.pem"
+```
+
+Import the Latest Threat Intel Builder Pack ZIP File:
+```bash
+cd builder
+python vulnintel_intel_builder.py
+```
+
+When the application starts, watchdog (windowsapi) monitors the 'updates' directory and detects changes for any new import received, then validates the zip and later extracts the contents and moves the zip to 'archive' directory and the contents of the datasets imported are projected on the 'Threat Intel' page containing the latest build.
 
 ```bash
 cd backend
