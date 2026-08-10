@@ -511,7 +511,7 @@ OLLAMA_MODEL=qwen2.5:1.5b
 
 ## Running the Project
 
-Make sure Ollama is installed and running locally with your chosen model pulled (e.g. `ollama pull qwen2.5:1.5b`), otherwise run ollama serve on another terminal then:
+Make sure Ollama is installed and running locally with your chosen model pulled (e.g. `ollama pull qwen2.5:1.5b`), otherwise run `ollama serve` on a split terminal then:
 
 Generate public and private key pairs (store private key in any other directory with proper security measures) and move the public key to the 'updater' directory.
 (This ensures the integrity and authenticity of the newly imported ThreatIntel.zip file, hence a one-time setup only)
