@@ -575,6 +575,7 @@ This is typically the first page an analyst checks after logging in, since it co
 ![Dashboard](screenshots/Dashboard4.png)
 ![Dashboard](screenshots/Dashboard5.png)
 ![Dashboard](screenshots/Dashboard6.png)
+![Dashboard](screenshots/Dashboard7.png)
 
 ---
 
@@ -604,6 +605,14 @@ Local, offline AI-powered vulnerability interpretation and remediation guidance 
 ![Analyze](screenshots/Analyze6.png)
 ![Analyze](screenshots/Analyze7.png)
 ![Analyze](screenshots/Analyze8.png)
+![Analyze](screenshots/Analyze9.png)
+![Analyze](screenshots/Analyze10.png)
+![Analyze](screenshots/Analyze11.png)
+![Analyze](screenshots/Analyze12.png)
+![Analyze](screenshots/Analyze13.png)
+![Analyze](screenshots/Analyze14.png)
+![Analyze](screenshots/Analyze15.png)
+![Analyze](screenshots/Analyze16.png)
 
 ---
 
@@ -615,6 +624,24 @@ Displays critical and high-risk vulnerability alerts that need urgent attention,
 ![Alerts](screenshots/Alerts3.png)
 ![Alerts](screenshots/Alerts4.png)
 ![Alerts](screenshots/Alerts5.png)
+
+---
+
+### Assets Page
+Shows asset-centric view for the vulnerabilities and discloses its detailed analysis on how to safegaurd.
+
+![Assets](screenshots/Asset1.png)
+![Assets](screenshots/Asset2.png)
+
+---
+
+### Threat Intel Builder Page
+Displays the latest imported threat intel build pack and its related details.
+
+![Intel](screenshots/Intel1.png)
+![Intel](screenshots/Intel2.png)
+![Intel](screenshots/Intel3.png)
+![Intel](screenshots/Intel4.png)
 
 ---
 
@@ -654,6 +681,15 @@ User configuration:
 ![Settings](screenshots/Settings1.png)
 ![Settings](screenshots/Settings2.png)
 ![Settings](screenshots/Settings3.png)
+
+---
+
+### Pytest Suite
+Shows successful test-results (55/55 tests passed) of the core-functionalities of the platform duly meant for validating the tool's performance and operability.
+
+![Pytest](screenshots/Pytest.png)
+![Pytest](screenshots/Pytest1.png)
+![Pytest](screenshots/Pytest2.png)
 
 ---
 
