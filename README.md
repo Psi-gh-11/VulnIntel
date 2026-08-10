@@ -45,6 +45,7 @@ In simple terms: **you upload a scan report, and VulnIntel tells you what is act
 27. [License](#license)
 28. [Contribution](#contribution)
 29. [Acknowledgements](#acknowledgements)
+30. [Developer & Author](#developer--author)
 
 ---
 
@@ -460,7 +461,7 @@ Used for vulnerability explanation, risk interpretation, and remediation suggest
 ## Installation
 
 ```bash
-git clone https://github.com/<your-username>/VulnIntel.git
+git clone https://github.com/Psi-gh-11/VulnIntel.git
 cd VulnIntel
 ```
 
@@ -874,3 +875,17 @@ For improvements or suggestions, contact the project maintainer.
 - Ollama (local AI inference)
 - Chart.js
 - Lucide Icons
+
+---
+
+## Developer & Author
+
+### **Prachi Shankar Inamdar**
+
+**Lead Developer • Project Architect • Author**
+
+VulnIntel was conceived, designed, developed, tested, and documented by **Prachi Shankar Inamdar** as an independent cybersecurity project during her VAPT internship at Bharat Electronics Limited (BEL).
+
+> **VulnIntel — Designed. Engineered. Secured.**
+
+---
